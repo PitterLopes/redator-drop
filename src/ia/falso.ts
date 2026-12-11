@@ -77,6 +77,7 @@ export function respostaFalsa(etapa: string, usuario: string): string {
     return JSON.stringify({ palavra: m?.[1] ?? "atendimento ao cliente", tipo: "novo", alvoPostId: null, juntarPostIds: [], pilar: false, motivo: "Simulação: primeira pauta da lista.", buscasRelacionadas: [] });
   }
   if (etapa === "revisar") return JSON.stringify({ problemas: [] });
+  if (etapa === "repeticao") return JSON.stringify({ repetidos: [] });
   if (etapa === "acrescentar")
     return JSON.stringify({
       acrescimos: [{ depoisDoTitulo: "inicio", blocos: [{ tipo: "resumo", itens: ["Resposta rápida simulada."] }] }],

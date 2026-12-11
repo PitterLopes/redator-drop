@@ -94,6 +94,9 @@ function gravarPrevia(plano: Plano, pasta: string, trabalhoId: number): void {
   if (plano.artigo) corpo = artigoParaHtml(plano.artigo, imgs);
   else if (plano.acrescimos)
     corpo = plano.acrescimos.map((a) => `<p style="background:#fff7d6;padding:6px 10px;border-radius:6px"><b>Entra em:</b> ${escapar(a.depoisDoTitulo)}</p>` + blocosParaHtml(a.blocos, "campea", imgs)).join("<hr>");
+  if (plano.acrescimos && !plano.acrescimos.length) corpo = "<p><b>Nenhum acréscimo:</b> a página campeã já responde as buscas.</p>";
+  const juntar = plano.decisao.juntarPostIds ?? [];
+  if (juntar.length) corpo = `<p style="background:#e8f6ee;padding:6px 10px;border-radius:6px"><b>Redirecionamento 301:</b> os posts ${juntar.join(", ")} vão para o lixo e passam a levar para o post ${plano.decisao.alvoPostId}.</p>` + corpo;
   const capa = plano.capaQuadrada ? `<img src="/arquivo/${trabalhoId}/${plano.capaQuadrada}" style="width:360px;border-radius:12px"> <img src="/arquivo/${trabalhoId}/${plano.capaLarga}" style="width:420px;border-radius:12px">` : "";
   writeFileSync(join(pasta, "previa.html"), `${capa}<h1>${escapar(plano.artigo?.titulo ?? plano.decisao.palavra)}</h1>${corpo.replace(/<!--[\s\S]*?-->/g, "")}`);
   writeFileSync(join(pasta, "plano.json"), JSON.stringify(plano, null, 2));

@@ -108,6 +108,22 @@ export async function checarLinks(a: Artigo, urlsInternas: Set<string>, externos
   return p;
 }
 
+/**
+ * Acréscimo que repete a página: frase a frase, conta quantas sequências de 4 palavras já existem no texto atual.
+ * Frase com 60% ou mais das sequências já na página conta como repetida. Mais de 30% de frases repetidas barra.
+ */
+export function checarRepeticao(textoNovo: string, textoAtual: string): Problema[] {
+  const palavras = (t: string) => normalizar(t).replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean);
+  const seq = (w: string[]) => { const s = new Set<string>(); for (let i = 0; i + 4 <= w.length; i++) s.add(w.slice(i, i + 4).join(" ")); return s; };
+  const daPagina = seq(palavras(textoAtual));
+  const frases = textoNovo.split(/(?<=[.!?:])\s+/).map(palavras).filter((w) => w.length >= 8);
+  if (!frases.length) return [];
+  const repetidas = frases.filter((w) => { const s = [...seq(w)]; return s.filter((x) => daPagina.has(x)).length / s.length >= 0.6; });
+  return repetidas.length / frases.length > 0.3
+    ? [{ tipo: "estrutura", texto: `${repetidas.length} de ${frases.length} frases dos acréscimos repetem o que a página já diz. Acrescente só o que falta.` }]
+    : [];
+}
+
 /** Acréscimos numa página que já traz clientes: todo o texto antigo continua lá. */
 export function checarNadaSaiu(textoAntes: string, textoDepois: string): Problema[] {
   const frases = textoAntes

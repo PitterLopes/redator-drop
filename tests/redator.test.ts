@@ -94,3 +94,25 @@ test("acréscimos: a página campeã só ganha texto", async () => {
   assert.ok(depois.length > antes.length);
   assert.ok(banco().prepare("SELECT COUNT(*) AS n FROM acoes WHERE tipo = 'post_atualizado'").get());
 });
+
+test("acréscimo: barra frases copiadas da página e deixa passar texto novo", async () => {
+  const { checarRepeticao } = await import("../src/etapas/checar.ts");
+  const pagina = "Crie uma resposta rápida para cada atendente com o nome dele. Use o atalho com o nome da pessoa para chamar a saudação certa no começo da conversa.";
+  assert.equal(checarRepeticao("Crie uma resposta rápida para cada atendente com o nome dele. Use o atalho com o nome da pessoa para chamar a saudação certa.", pagina).length, 1);
+  assert.equal(checarRepeticao("Em equipes grandes, um quadro com o atalho de cada pessoa evita trocas de nome entre os turnos da manhã e da tarde.", pagina).length, 0);
+});
+
+test("campeã com posts repetidos: só acréscimos nela, 301 e lixo nos repetidos", async () => {
+  const { limparCachePosts } = await import("../src/etapas/contexto.ts");
+  const repetido = await wp().criarPost({ title: "Respostas rápidas (repetido)", content: "<p>Texto repetido sobre respostas rápidas.</p>", status: "publish", slug: "respostas-rapidas-repetido" });
+  limparCachePosts();
+  const antes = htmlParaTexto((await wp().post(102)).content.raw!);
+  const id = await prepararDecisao({ palavra: "respostas rápidas", tipo: "acrescentar", alvoPostId: 102, juntarPostIds: [repetido.id], pilar: false, motivo: "teste", buscasRelacionadas: [] });
+  atualizarTrabalho(id, { status: "aprovado" });
+  await publicar(id);
+  assert.equal(trabalho(id).status, "publicado");
+  assert.ok(htmlParaTexto((await wp().post(102)).content.raw!).includes(antes.slice(0, 80)), "a campeã não perdeu texto");
+  const r = await wp().listarRedirecionamentos();
+  assert.ok(r.some((x) => x.de.includes("respostas-rapidas-repetido")), "o repetido ganhou 301");
+  assert.ok(!(await wp().listarPosts()).some((p) => p.id === repetido.id), "o repetido foi para o lixo");
+});

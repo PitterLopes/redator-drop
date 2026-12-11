@@ -50,7 +50,7 @@ function jaFeito(palavra: string): boolean {
 }
 
 export function fusoesNaSemana(): number {
-  return (banco().prepare("SELECT COUNT(*) AS n FROM trabalhos WHERE tipo = 'juntar' AND status IN ('publicado','aprovado','aguardando') AND criado_em >= datetime('now','-7 days')").get() as { n: number }).n;
+  return (banco().prepare("SELECT COUNT(*) AS n FROM trabalhos WHERE (tipo = 'juntar' OR (tipo = 'acrescentar' AND COALESCE(json_array_length(json_extract(plano, '$.decisao.juntarPostIds')), 0) > 0)) AND status IN ('publicado','aprovado','aguardando') AND criado_em >= datetime('now','-7 days')").get() as { n: number }).n;
 }
 
 export function candidatos(): Candidato[] {

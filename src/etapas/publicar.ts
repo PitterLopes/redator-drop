@@ -180,6 +180,7 @@ export async function publicar(id: number): Promise<void> {
     if (d.tipo === "acrescentar") {
       // 3a. Página campeã: só acréscimos.
       let html = conteudoRaw(alvo!);
+      if (!(plano.acrescimos ?? []).length) registrar("info", `Trabalho ${id}: a campeã já responde tudo; só os redirecionamentos serão feitos`);
       for (const a of plano.acrescimos ?? []) html = inserirAcrescimo(html, a.depoisDoTitulo, blocosParaHtml(a.blocos, alvo!.slug, imagens));
       const sumiu = checarNadaSaiu(htmlParaTexto(conteudoRaw(alvo!)), htmlParaTexto(html));
       if (sumiu.length) throw new Error(sumiu[0].texto);
@@ -219,7 +220,7 @@ export async function publicar(id: number): Promise<void> {
 
     // 4. Fusão: 301 dos posts juntados para a página principal, e posts antigos para o lixo.
     const avisos: string[] = [];
-    if (d.tipo === "juntar") {
+    if ((d.tipo === "juntar" || d.tipo === "acrescentar") && (d.juntarPostIds ?? []).length) {
       const antigos: string[] = [];
       for (const pid of d.juntarPostIds) {
         const velho = antes[pid];

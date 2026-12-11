@@ -7,7 +7,7 @@ import { ESTRUTURA_JSON, contextoDoNegocio, sistemaRedator } from "../ia/instruc
 import { pesquisarVariacoes } from "../google/sugestoes.ts";
 import { resumoBuscas } from "../google/searchconsole.ts";
 import { lerTexto, listaDePosts, parecidos, postsDoBlog, resumoDosPosts } from "./contexto.ts";
-import { checarAfirmacoes, checarLinks, checarNadaSaiu, checarSeo, type Problema } from "./checar.ts";
+import { checarRepeticao, checarAfirmacoes, checarLinks, checarNadaSaiu, checarSeo, type Problema } from "./checar.ts";
 import type { Decisao } from "./escolher.ts";
 
 export interface Material {
@@ -17,6 +17,7 @@ export interface Material {
   urlsInternas: Set<string>;
   fontes: { nome: string; url: string; texto: string }[];
   textoAtual?: string; // atualizar/acrescentar/juntar: o que já está no ar
+  textoAlvo?: string; // só o texto do post principal (a campeã, no acrescentar)
   externosPermitidos: string[];
 }
 
@@ -40,6 +41,7 @@ export async function reunirMaterial(d: Pick<Decisao, "palavra" | "buscasRelacio
     if (texto) fontes.push({ ...f, texto });
   }
   let textoAtual: string | undefined;
+  let textoAlvo: string | undefined;
   if (d.alvoPostId) {
     const ids = [d.alvoPostId, ...(d.juntarPostIds ?? [])];
     const todos = await postsDoBlog();
@@ -48,6 +50,8 @@ export async function reunirMaterial(d: Pick<Decisao, "palavra" | "buscasRelacio
       .filter(Boolean)
       .map((p) => `### Post ${p!.id}: ${htmlParaTexto(p!.title.raw ?? p!.title.rendered)} (${p!.link})\n${htmlParaTexto(p!.content.raw ?? p!.content.rendered).slice(0, 20000)}`)
       .join("\n\n");
+    const alvo = todos.find((p) => p.id === d.alvoPostId);
+    if (alvo) textoAlvo = htmlParaTexto(alvo.content.raw ?? alvo.content.rendered);
   }
   return {
     buscas,
@@ -56,6 +60,7 @@ export async function reunirMaterial(d: Pick<Decisao, "palavra" | "buscasRelacio
     urlsInternas: new Set(posts.map((p) => p.url)),
     fontes,
     textoAtual,
+    textoAlvo,
     externosPermitidos: fontesLista.map((f) => f.url),
   };
 }
@@ -136,12 +141,14 @@ export async function escreverAcrescimos(d: Decisao, m: Material): Promise<{ acr
   const r = await pedirJson<{ acrescimos: Acrescimo[]; tituloSeo: string; metaDescricao: string; palavraChave: string }>({
     etapa: "acrescentar",
     sistema: sistemaRedator(),
-    usuario: `Esta página já é CAMPEÃ no Google. Você NÃO pode tirar nem reescrever nada do que está lá. Proponha só ACRÉSCIMOS que ajudem a responder melhor as buscas reais abaixo: uma resposta rápida no topo (bloco "resumo"), passos que faltam, uma seção nova, perguntas frequentes, uma imagem.
+    usuario: `A página principal abaixo já é CAMPEÃ no Google. Você NÃO pode tirar nem reescrever nada do que está lá. Proponha só ACRÉSCIMOS que ajudem a responder melhor as buscas reais abaixo.
+Antes de escrever, leia a página inteira e veja o que ela JÁ cobre. Não repita nada que já está lá, nem com outras palavras: se ela já tem resposta rápida no topo, não crie outra; se já explica um método, não explique de novo. Acrescente só o que FALTA: uma dúvida das buscas que ela não responde, um passo que falta, uma pergunta frequente nova, uma imagem que explique algo.
+Se a página já responde tudo, devolva "acrescimos": [] (não acrescentar nada é uma resposta boa).
 Palavra-chave: "${d.palavra}". Motivo: ${d.motivo}
-
-## Página atual
-${m.textoAtual}
-
+${(d.juntarPostIds ?? []).length ? `\nOs outros posts listados vão receber redirecionamento 301 para a página principal. Use deles só o que for útil e ainda não estiver na principal.\n` : ""}
+## Página principal (campeã), post ${d.alvoPostId}
+${m.textoAlvo ?? m.textoAtual}
+${(d.juntarPostIds ?? []).length ? `\n## Posts que serão redirecionados para ela\n${m.textoAtual}\n` : ""}
 ${blocoMaterial(m)}
 
 Formato: {"acrescimos":[{"depoisDoTitulo":"texto EXATO de um subtítulo existente, ou inicio, ou antes-das-perguntas, ou fim","blocos":[...blocos no mesmo formato do artigo...]}],"tituloSeo":"até 60 caracteres","metaDescricao":"120 a 155 caracteres","palavraChave":"..."}
@@ -161,10 +168,40 @@ ${ESTRUTURA_JSON}`,
     fontes: [],
   };
   const problemas = [
+    ...(await revisarRepeticao(r.acrescimos, m.textoAlvo ?? m.textoAtual ?? "")),
     ...checarAfirmacoes(textoDoArtigo(comoArtigo), m.fontes.map((f) => f.texto).join("\n")),
     ...(await checarLinks(comoArtigo, m.urlsInternas, m.externosPermitidos)),
+    ...checarRepeticao(textoDoArtigo(comoArtigo), m.textoAlvo ?? m.textoAtual ?? ""),
   ].concat(r.tituloSeo.length > 60 ? [{ tipo: "seo", texto: "Título SEO com mais de 60 caracteres" } as Problema] : []);
   return { acrescimos: r.acrescimos, seo: { tituloSeo: r.tituloSeo, metaDescricao: r.metaDescricao, palavraChave: r.palavraChave }, problemas };
+}
+
+/** Segunda leitura (IA rápida): algum acréscimo repete uma ideia que a página já explica? */
+async function revisarRepeticao(acrescimos: Acrescimo[], textoAtual: string): Promise<Problema[]> {
+  if (!acrescimos.length) return [];
+  const lista = acrescimos
+    .map((a, i) => `### Acréscimo ${i + 1} (entra em: ${a.depoisDoTitulo})\n${textoDoArtigo({ blocos: a.blocos })}`)
+    .join("\n\n");
+  try {
+    const r = await pedirJson<{ repetidos: { acrescimo: number; ideia: string }[] }>({
+      etapa: "repeticao",
+      rapido: true,
+      sistema: "Você confere textos com atenção e responde só em JSON.",
+      usuario: `Compare os acréscimos com a página atual. Um acréscimo REPETE quando explica de novo uma ideia, um método, um passo ou uma resposta que a página já tem, mesmo com outras palavras. Detalhe novo de verdade não conta como repetição.
+
+## Página atual
+${textoAtual.slice(0, 30000)}
+
+## Acréscimos propostos
+${lista}
+
+Responda: {"repetidos":[{"acrescimo":1,"ideia":"o que já está na página, em poucas palavras"}]} (lista vazia se nada se repete).`,
+    });
+    return (r.repetidos ?? []).map((x) => ({ tipo: "estrutura", texto: `Acréscimo ${x.acrescimo} repete o que a página já tem: ${x.ideia}` }) as Problema);
+  } catch (e) {
+    registrar("aviso", `Conferência de repetição não rodou: ${(e as Error).message}`);
+    return [];
+  }
 }
 
 export { checarNadaSaiu };
