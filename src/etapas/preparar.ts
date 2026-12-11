@@ -12,7 +12,7 @@ import { resumoPaginas } from "../google/searchconsole.ts";
 import { buscarNoticias, noticiasNaSemana } from "../noticias/buscar.ts";
 import { escolherPauta, type Decisao } from "./escolher.ts";
 import { escreverAcrescimos, escreverArtigo, reunirMaterial } from "./escrever.ts";
-import { normalizarUrl, parecidos, resumoDosPosts, lerTexto } from "./contexto.ts";
+import { campeas as paginasCampeas, normalizarUrl, parecidos, resumoDosPosts, lerTexto } from "./contexto.ts";
 import type { Problema } from "./checar.ts";
 
 export interface ImagemPlano {
@@ -205,7 +205,7 @@ Data de hoje: ${hoje}
     const plano: Plano = { decisao: d, artigo: r.artigo, problemas: r.problemas, imagens: {}, noticia: { titulo: item.titulo, url: item.url, fonte: item.fonte } };
     // O guia relacionado ganha um parágrafo "Novidade" com link para a notícia (nunca uma página campeã).
     const posts = await resumoDosPosts();
-    const campeas = new Set(resumoPaginas(30).filter((p) => p.cliques >= b.regras.campeaCliquesMes).map((p) => normalizarUrl(p.pagina)));
+    const campeas = paginasCampeas();
     const guia = parecidos(t.palavra, posts, 5).find((p) => !campeas.has(p.url));
     if (guia) {
       plano.guiaRelacionadoId = guia.id;

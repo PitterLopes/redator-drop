@@ -5,7 +5,7 @@ import { banco, gravarEstado, lerEstado, registrar } from "../db.ts";
 import { pedirJson } from "../ia/openrouter.ts";
 import { contextoDoNegocio } from "../ia/instrucoes.ts";
 import { resumoBuscas, resumoPaginas } from "../google/searchconsole.ts";
-import { normalizarUrl, parecidos, resumoDosPosts, type PostResumo } from "./contexto.ts";
+import { campeas as paginasCampeas, normalizarUrl, parecidos, resumoDosPosts, type PostResumo } from "./contexto.ts";
 
 export interface Decisao {
   palavra: string;
@@ -86,7 +86,7 @@ export async function escolherPauta(): Promise<Decisao | null> {
     return null;
   }
   const posts = await resumoDosPosts();
-  const campeas = new Set(resumoPaginas(30).filter((p) => p.cliques >= b.regras.campeaCliquesMes).map((p) => normalizarUrl(p.pagina)));
+  const campeas = paginasCampeas();
   const relacionados = new Map<number, PostResumo>();
   for (const c of cands.slice(0, 20)) for (const p of parecidos(c.palavra, posts, 5)) relacionados.set(p.id, p);
   const podeJuntar = b.regras.maxFusoesPorSemana > fusoesNaSemana();

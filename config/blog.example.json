@@ -91,6 +91,7 @@
     "palavrasMinimas": 1200,
     "palavrasPilar": 2000,
     "campeaCliquesMes": 100,
+    "paginasCampeas": [],
     "fusoesAutomaticas": false,
     "maxFusoesPorSemana": 1,
     "aprovacoesAntesDoAutomatico": 4,

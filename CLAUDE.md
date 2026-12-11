@@ -120,7 +120,7 @@ Copie `config/blog.example.json` para `config/blog.json` e preencha **conversand
 - `pautas`: a fila inicial. Depois de `npm run medir`, olhe com ela as buscas do Search Console e sugira 5 a 10 pautas com demanda.
 - `fontesOficiais`: páginas oficiais que a IA pode citar e usar para conferir fatos.
 - `noticias`: se ela quer a notícia semanal, o assunto, e as fontes oficiais (RSS, Atom ou páginas de histórico de mudanças). Teste cada endereço com `curl -s -o /dev/null -w "%{http_code}"` antes de pôr.
-- `regras`: dia (0 = domingo … 6 = sábado) e hora do artigo; `campeaCliquesMes` (a partir de quantos cliques por mês uma página é "campeã" e só recebe acréscimos); `fusoesAutomaticas` (juntar posts repetidos sozinho, com 301); `aprovacoesAntesDoAutomatico` (quantos artigos ela aprova antes do sistema publicar sozinho).
+- `regras`: dia (0 = domingo … 6 = sábado) e hora do artigo; `campeaCliquesMes` (a partir de quantos cliques por mês uma página é "campeã" e só recebe acréscimos; a página do topo e as com 20% ou mais dos cliques também são campeãs, porque o Search Console esconde parte das buscas); `paginasCampeas` (endereços sempre protegidos: pergunte quais páginas trazem clientes); `fusoesAutomaticas` (juntar posts repetidos sozinho, com 301); `aprovacoesAntesDoAutomatico` (quantos artigos ela aprova antes do sistema publicar sozinho).
 
 ### Etapa 7: conferir tudo
 

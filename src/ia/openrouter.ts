@@ -48,6 +48,8 @@ async function chamar(modelo: string, p: Pedido): Promise<{ texto: string; entra
     usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
     error?: { message?: string };
   };
+  if (resp.status === 402 || (json.error as { code?: number } | undefined)?.code === 402)
+    throw new SemCreditos(`A conta da OpenRouter está sem créditos (402): coloque créditos em openrouter.ai/settings/credits. ${json.error?.message ?? ""}`.trim());
   if (!resp.ok || json.error) throw new Error(`OpenRouter ${resp.status}: ${json.error?.message ?? "erro"}`);
   const escolha = json.choices?.[0];
   const texto = escolha?.message?.content ?? "";
@@ -62,6 +64,9 @@ async function chamar(modelo: string, p: Pedido): Promise<{ texto: string; entra
 }
 
 /** Pede um texto ao modelo. Usa o modelo de reserva se o principal falhar. */
+/** Falta de saldo na OpenRouter: tentar de novo ou trocar de modelo não resolve. */
+export class SemCreditos extends Error {}
+
 export async function pedirTexto(p: Pedido): Promise<string> {
   const amb = ambiente();
   if (amb.falso) return respostaFalsa(p.etapa, p.usuario);
@@ -80,6 +85,7 @@ export async function pedirTexto(p: Pedido): Promise<string> {
         return r.texto;
       } catch (e) {
         ultimoErro = e;
+        if (e instanceof SemCreditos) throw e;
         registrar("aviso", `IA ${modelo} (${p.etapa}) falhou na tentativa ${tentativa}: ${(e as Error).message}`);
         await new Promise((ok) => setTimeout(ok, 5000 * tentativa));
       }

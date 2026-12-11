@@ -94,3 +94,22 @@ export async function lerTexto(url: string, limite = 15000): Promise<string> {
 export function listaDePosts(posts: PostResumo[]): string {
   return posts.map((p) => `- ${p.titulo} | ${p.url} | ${p.cliques28} cliques e ${p.impressoes28} impressões em 28 dias`).join("\n");
 }
+
+/**
+ * Páginas campeãs: as que mais trazem visitas. Nelas o Redator Drop só acrescenta texto, nunca reescreve
+ * nem manda para o lixo. Atenção: o Search Console esconde parte das buscas (as raras), então os cliques
+ * contados aqui ficam abaixo do relatório "Páginas" do Search Console. Por isso, além do limite fixo,
+ * vale a regra relativa: a página do topo e qualquer página com 20% ou mais dos cliques do blog são campeãs.
+ * Endereços em regras.paginasCampeas são sempre campeões.
+ */
+export function campeas(): Set<string> {
+  const r = blog().regras;
+  const paginas = resumoPaginas(30);
+  const total = paginas.reduce((t, p) => t + p.cliques, 0);
+  const saida = new Set<string>((r.paginasCampeas ?? []).map(normalizarUrl));
+  paginas.forEach((p, i) => {
+    const relativa = p.cliques >= 5 && (i === 0 || p.cliques >= total * 0.2);
+    if (p.cliques >= r.campeaCliquesMes || relativa) saida.add(normalizarUrl(p.pagina));
+  });
+  return saida;
+}

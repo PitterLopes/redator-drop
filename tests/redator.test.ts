@@ -2,6 +2,7 @@
 process.env.REDATOR_FALSO = "1";
 process.env.REDATOR_FALSO_PUBLICAR = "1";
 process.env.REDATOR_DB = ":memory:";
+process.env.REDATOR_BLOG = "config/blog.example.json"; // os testes não dependem da configuração de quem instalou
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

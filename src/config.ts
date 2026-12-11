@@ -66,6 +66,8 @@ export interface Blog {
     palavrasMinimas: number;
     palavrasPilar: number;
     campeaCliquesMes: number;
+    /** Endereços que são sempre tratados como campeões (só recebem acréscimos). */
+    paginasCampeas?: string[];
     fusoesAutomaticas: boolean;
     maxFusoesPorSemana: number;
     aprovacoesAntesDoAutomatico: number;
@@ -133,7 +135,9 @@ let cacheBlog: Blog | null = null;
 export function blog(): Blog {
   if (cacheBlog) return cacheBlog;
   const falso = ambiente().falso;
-  const arquivo = resolve(RAIZ, falso && !existsSync(resolve(RAIZ, "config/blog.json")) ? "config/blog.example.json" : "config/blog.json");
+  const arquivo = process.env.REDATOR_BLOG
+    ? resolve(RAIZ, process.env.REDATOR_BLOG)
+    : resolve(RAIZ, falso && !existsSync(resolve(RAIZ, "config/blog.json")) ? "config/blog.example.json" : "config/blog.json");
   if (!existsSync(arquivo)) {
     throw new Error("Falta o config/blog.json. Copie o config/blog.example.json e preencha (ou peça ao Claude Code: \"quero montar o Redator Drop\").");
   }

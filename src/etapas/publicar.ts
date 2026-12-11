@@ -8,7 +8,7 @@ import { artigoParaHtml, blocosParaHtml, emLinha, escapar, htmlParaTexto, type I
 import { lerComoVisitante, wp, type Post } from "../wordpress/cliente.ts";
 import { desempenho, resumoPaginas, ultimoDiaMedido } from "../google/searchconsole.ts";
 import { checarNadaSaiu } from "./checar.ts";
-import { limparCachePosts, normalizarUrl, parecidos, postsDoBlog, resumoDosPosts } from "./contexto.ts";
+import { campeas as paginasCampeas, limparCachePosts, normalizarUrl, parecidos, postsDoBlog, resumoDosPosts } from "./contexto.ts";
 import { agendarPauta } from "./escolher.ts";
 import { planoDe, podeMexerNoSite, type Plano } from "./preparar.ts";
 
@@ -109,7 +109,7 @@ async function trocarLinks(antigos: string[], novo: string, id: number): Promise
 
 /** "Leia também" nos posts mais parecidos (nunca nas páginas campeãs). */
 async function ligarRelacionados(url: string, titulo: string, palavra: string, id: number, copia: Record<number, unknown>): Promise<void> {
-  const campeas = new Set(resumoPaginas(30).filter((p) => p.cliques >= blog().regras.campeaCliquesMes).map((p) => normalizarUrl(p.pagina)));
+  const campeas = paginasCampeas();
   const posts = await resumoDosPosts();
   const todos = await postsDoBlog();
   let feitos = 0;

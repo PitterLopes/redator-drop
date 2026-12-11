@@ -105,6 +105,12 @@ async function conferir(): Promise<boolean> {
       if (!r.ok || !j.data) throw new Error(j.error?.message ?? String(r.status));
       ok(`Chave da OpenRouter válida (gasto até hoje US$ ${j.data.usage.toFixed(2)}${j.data.limit != null ? `, limite US$ ${j.data.limit}` : ", sem limite na chave"})`);
       if (j.data.limit == null) aviso("Coloque um limite de gasto na chave lá na OpenRouter (o teto do .env é a segunda proteção)");
+      const c = (await (await fetch("https://openrouter.ai/api/v1/credits", { headers: { Authorization: `Bearer ${a.openrouterChave}` } })).json()) as { data?: { total_credits: number; total_usage: number } };
+      if (c.data) {
+        const saldo = c.data.total_credits - c.data.total_usage;
+        if (saldo >= 3) ok(`Saldo da conta OpenRouter: US$ ${saldo.toFixed(2)} (cada artigo custa cerca de US$ 1 a 1,50)`);
+        else erro(`Saldo da conta OpenRouter: US$ ${saldo.toFixed(2)}. É pouco para escrever um artigo: coloque créditos em openrouter.ai/settings/credits`);
+      }
       const m = (await (await fetch("https://openrouter.ai/api/v1/models")).json()) as { data: { id: string; pricing: { prompt: string; completion: string } }[] };
       for (const id of [a.modeloEscrita, a.modeloRapido, a.modeloReserva]) {
         const x = m.data.find((d) => d.id === id);
