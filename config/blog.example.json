@@ -82,6 +82,12 @@
   "wordpress": {
     "categoriaPadrao": null
   },
+  "citacoes": {
+    "ativo": true,
+    "modelo": "perplexity/sonar",
+    "maximoPorMes": 20,
+    "perguntas": []
+  },
   "regras": {
     "diaDaSemana": 1,
     "hora": "09:00",

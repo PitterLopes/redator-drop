@@ -7,6 +7,7 @@ import { atualizarTrabalho, banco, gravarEstado, registrar, trabalho, type Traba
 import { escapar } from "../artigo.ts";
 import { gastoDoMes } from "../ia/openrouter.ts";
 import { aprovacoesSemMudanca, podeMexerNoSite, prepararNoticia, prepararSemana } from "../etapas/preparar.ts";
+import { citacoesDoMes } from "../etapas/citacoes.ts";
 import { agoraNoFuso, estaOcupado, passo, publicarAprovados } from "../rotina.ts";
 
 const NOMES: Record<string, string> = {
@@ -180,20 +181,41 @@ function inicio(): string {
     .map((t) => `<tr><td>${data(t.criado_em)}</td><td><a href="/trabalho/${t.id}">${escapar(tituloDe(t))}</a><br><small>${escapar(NOMES[t.tipo] ?? t.tipo)}${t.nota ? ` · ${escapar(t.nota.slice(0, 120))}` : ""}</small></td><td>${etiqueta(t.status)}</td></tr>`)
     .join("");
 
+  // 4. As IAs com busca citam o blog? (medido uma vez por mês)
+  const cit = citacoesDoMes();
+  const citadas = cit.filter((c) => c.citado).length;
+  const hostDe = (u: string): string => {
+    try {
+      return new URL(u).hostname.replace(/^www\./, "");
+    } catch {
+      return u;
+    }
+  };
+  const linhasCit = cit
+    .map((c) => {
+      const fontes = (JSON.parse(c.fontes) as string[]).slice(0, 4).map(hostDe);
+      return `<tr><td>${escapar(c.pergunta)}</td><td>${c.citado ? `<span class="st" style="background:#15803d">Citado (${c.posicao}ª fonte)</span>` : `<span class="st" style="background:#6b7280">Não citado</span>`}</td><td><small>${escapar([...new Set(fontes)].join(", "))}</small></td></tr>`;
+    })
+    .join("");
+  const blocoCit = cit.length
+    ? `<details><summary>Citado por IA em ${citadas} de ${cit.length} perguntas (${escapar(cit[0].mes.slice(5))}/${escapar(cit[0].mes.slice(0, 4))})</summary><table><tr><th>Pergunta feita à IA</th><th>O blog foi citado?</th><th>Quem a IA citou primeiro</th></tr>${linhasCit}</table><p class="nota">Uma IA com busca na internet responde cada pergunta e o sistema anota as fontes que ela citou. É uma amostra de um dia: o resultado varia a cada consulta.</p></details>`
+    : "";
+
   const atualizar = estaOcupado() || andamento.length ? `<meta http-equiv="refresh" content="20">` : "";
   return pagina(
     "Painel",
     `${atualizar}${estado}
 <div class="cartoes">
-<div class="c"><small>Próximo artigo</small><b>${escapar(proximaRodada())}</b><small>${estaOcupado() ? "Trabalhando agora…" : `toda ${DIAS[r.diaDaSemana]}, com o computador ligado`}</small></div>
+<div class="c"><small>Próximo artigo</small><b>${escapar(proximaRodada())}</b><small>${estaOcupado() ? "Trabalhando agora…" : `${noMes} publicado(s) neste mês`}</small></div>
 <div class="c"><small>Cliques do Google (28 dias)</small><b>${res.cliques}</b> ${variacao(res.cliques, res.cliquesAntes)}<small>${res.ate ? `${res.impressoes.toLocaleString("pt-BR")} impressões · medido até ${data(res.ate)}` : "Search Console ainda não medido"}</small></div>
-<div class="c"><small>Publicados neste mês</small><b>${noMes}</b><small>${publicados.length} no total</small></div>
+<div class="c"><small>Citado por IA</small><b>${cit.length ? `${citadas} de ${cit.length}` : "–"}</b><small>${cit.length ? "perguntas em que a IA citou o blog" : "primeira medição em andamento"}</small></div>
 <div class="c"><small>Gasto com IA no mês</small><b>US$ ${gasto.toFixed(2)}</b> <small style="display:inline">de ${a.tetoMensalUsd}</small><div class="barra"><i style="width:${pct}%;${pct >= 80 ? "background:#b91c1c" : ""}"></i></div></div>
 </div>
 <h3>Precisa de você${pendentes.length ? ` <span class="conta">${pendentes.length}</span>` : ""}</h3>${precisa}
 ${fazendo}
 <h3>No site</h3>${tabelaPub}
 <p class="nota">Os cliques vêm das buscas que o Search Console mostra. Ele esconde as buscas raras, então o total real costuma ser maior.</p>
+${blocoCit}
 ${historico.length ? `<details><summary>Descartados e simulações (${historico.length})</summary><table>${linhasHist}</table></details>` : ""}
 <details><summary>Fazer agora, sem esperar o dia marcado</summary><p>${botao("/rodar/semana", "Preparar um artigo", "sec")} ${botao("/rodar/noticia", "Procurar uma notícia", "sec")} ${botao("/rodar/passo", "Medir o Google e revisar", "sec")}</p></details>`,
   );

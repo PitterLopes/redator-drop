@@ -57,6 +57,8 @@ export interface Blog {
     assunto: string;
   };
   wordpress: { categoriaPadrao: number | null };
+  /** Medição mensal: as IAs com busca citam o blog? `perguntas` são temas extras além do que o sistema publicou. */
+  citacoes?: { ativo?: boolean; modelo?: string; maximoPorMes?: number; perguntas?: string[] };
   regras: {
     diaDaSemana: number; // 0 = domingo ... 6 = sábado
     hora: string; // "09:00"

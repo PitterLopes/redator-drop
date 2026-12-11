@@ -11,7 +11,8 @@ O Redator Drop roda no seu computador e cuida do seu blog WordPress toda semana:
 5. **Desenha as imagens** com as cores e o logo da sua marca (capa quadrada para o tema, capa larga para compartilhar e quadros explicativos), com texto alternativo.
 6. **Publica**, liga os links internos e confere a página no ar como um visitante.
 7. **Procura uma notícia por semana** nas fontes oficiais do seu assunto e escreve sobre ela, com link para a fonte e um aviso no seu guia relacionado.
-8. **Revisa depois de 4 semanas.** Se uma página que já trazia clientes caiu, ela volta sozinha à versão anterior.
+8. **Mede se as IAs citam o blog.** Uma vez por mês pergunta os seus temas a uma IA com busca e mostra no painel em quantas respostas o blog foi citado. As perguntas frequentes de cada artigo levam a marcação FAQ, que buscadores e IAs leem.
+9. **Revisa depois de 4 semanas.** Se uma página que já trazia clientes caiu, ela volta sozinha à versão anterior.
 
 Você acompanha tudo num painel no navegador e decide até onde ele vai sozinho.
 

@@ -82,6 +82,13 @@ function migrar(d: DatabaseSync): void {
     -- Rodadas agendadas já feitas (chave = "semana:2026-W50", "medir:2026-12-11"...).
     CREATE TABLE IF NOT EXISTS rodadas (chave TEXT PRIMARY KEY, em TEXT NOT NULL DEFAULT (datetime('now')), resultado TEXT);
 
+    -- Uma vez por mês: o blog apareceu entre as fontes que uma IA com busca citou para cada pergunta?
+    CREATE TABLE IF NOT EXISTS citacoes (
+      mes TEXT NOT NULL, pergunta TEXT NOT NULL, em TEXT NOT NULL DEFAULT (datetime('now')),
+      citado INTEGER NOT NULL, posicao INTEGER, url_citada TEXT, fontes TEXT NOT NULL,
+      PRIMARY KEY (mes, pergunta)
+    );
+
     CREATE TABLE IF NOT EXISTS registro (
       id INTEGER PRIMARY KEY AUTOINCREMENT, em TEXT NOT NULL DEFAULT (datetime('now')),
       nivel TEXT NOT NULL, texto TEXT NOT NULL

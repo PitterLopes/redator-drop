@@ -125,7 +125,7 @@ async function ligarRelacionados(url: string, titulo: string, palavra: string, i
   }
 }
 
-async function conferirNoAr(url: string, titulo: string): Promise<string[]> {
+async function conferirNoAr(url: string, titulo: string, temFaq = false): Promise<string[]> {
   const avisos: string[] = [];
   for (let tentativa = 1; tentativa <= 3; tentativa++) {
     const r = await lerComoVisitante(url);
@@ -134,6 +134,7 @@ async function conferirNoAr(url: string, titulo: string): Promise<string[]> {
       if (!/<meta[^>]+name="description"/i.test(h) && !h.includes("simulado")) avisos.push("a página está sem meta descrição");
       if (!/og:image/i.test(h) && !h.includes("simulado")) avisos.push("a página está sem imagem de compartilhamento");
       if (!htmlParaTexto(h).toLowerCase().includes(titulo.toLowerCase().slice(0, 25)) && !h.includes("simulado")) avisos.push("o título não aparece na página");
+      if (temFaq && !/"@type"\s*:\s*"FAQPage"/.test(h) && !h.includes("simulado")) avisos.push("a marcação FAQ não apareceu na página (o WordPress pode ter removido o script)");
       return avisos;
     }
     await new Promise((ok) => setTimeout(ok, 8000 * tentativa));
@@ -249,7 +250,7 @@ export async function publicar(id: number): Promise<void> {
     writeFileSync(join(pasta, "copia-antes.json"), JSON.stringify(copia, null, 2));
 
     // 6. Conferência como visitante.
-    avisos.push(...(await conferirNoAr(url, plano.artigo?.titulo ?? htmlParaTexto(post.title.rendered))));
+    avisos.push(...(await conferirNoAr(url, plano.artigo?.titulo ?? htmlParaTexto(post.title.rendered), !!plano.artigo?.blocos.some((b) => b.tipo === "faq"))));
 
     // 7. Marca a revisão de 4 semanas (ou do prazo da notícia).
     const dia = ultimoDiaMedido();

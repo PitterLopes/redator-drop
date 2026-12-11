@@ -132,6 +132,28 @@ function IMG(i: ImagemEnviada): string {
   return `<!-- wp:image {"id":${i.id},"sizeSlug":"full","linkDestination":"none"} -->\n<figure class="wp-block-image size-full"><img src="${escapar(i.url)}" alt="${escapar(i.alt)}" class="wp-image-${i.id}"/>${leg}</figure>\n<!-- /wp:image -->\n\n`;
 }
 
+/** Tira a marcação do texto (negrito, links) para os dados estruturados. */
+function textoPuro(t: string): string {
+  return t
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[*_`]+/g, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Dados estruturados FAQPage (schema.org): dizem a buscadores e IAs quais são as perguntas e as respostas da página. */
+export function FAQ_DADOS(perguntas: { pergunta: string; resposta: string }[]): string {
+  if (!perguntas.length) return "";
+  const dados = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: perguntas.map((q) => ({ "@type": "Question", name: textoPuro(q.pergunta), acceptedAnswer: { "@type": "Answer", text: textoPuro(q.resposta) } })),
+  };
+  // "<" vira \u003c para o texto nunca fechar a tag por engano.
+  return `<!-- wp:html -->\n<script type="application/ld+json">${JSON.stringify(dados).replace(/</g, "\\u003c")}</script>\n<!-- /wp:html -->\n\n`;
+}
+
 /** Converte blocos em HTML do WordPress. As imagens entram pelo mapa chave → imagem já enviada. */
 export function blocosParaHtml(blocos: Bloco[], slug: string, imagens: Record<string, ImagemEnviada>): string {
   let h = "";
@@ -159,6 +181,7 @@ export function blocosParaHtml(blocos: Bloco[], slug: string, imagens: Record<st
       }
       case "faq":
         for (const q of b.perguntas) h += H(3, q.pergunta) + P(q.resposta);
+        h += FAQ_DADOS(b.perguntas);
         break;
       case "chamada":
         h += CHAMADA(slug);

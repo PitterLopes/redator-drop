@@ -146,3 +146,25 @@ test("301 no Redirection: não duplica, atualiza destino, desfaz cadeia e repass
     globalThis.fetch = original;
   }
 });
+
+test("FAQ: dados estruturados FAQPage saem junto das perguntas, sem marcação no texto", async () => {
+  const { blocosParaHtml } = await import("../src/artigo.ts");
+  const h = blocosParaHtml([{ tipo: "faq", perguntas: [{ pergunta: "Dá para **usar** em dois celulares?", resposta: "Sim. Veja o [guia](https://blog.exemplo.com.br/guia/) </script>." }] }], "teste", {});
+  const m = h.match(/<script type="application\/ld\+json">(.*?)<\/script>/s);
+  assert.ok(m, "o script de dados estruturados existe e fecha uma vez só");
+  const d = JSON.parse(m![1]);
+  assert.equal(d["@type"], "FAQPage");
+  assert.equal(d.mainEntity[0].name, "Dá para usar em dois celulares?");
+  assert.equal(d.mainEntity[0].acceptedAnswer.text, "Sim. Veja o guia .");
+});
+
+test("citação por IA: anota se o blog aparece entre as fontes e em que posição", async () => {
+  const { medirCitacoes, citacoesDoMes } = await import("../src/etapas/citacoes.ts");
+  const { banco } = await import("../src/db.ts");
+  banco().prepare("INSERT INTO trabalhos (tipo, palavra, status) VALUES ('novo', 'pergunta de teste para a ia', 'publicado')").run();
+  const resumo = await medirCitacoes("2099-01");
+  assert.match(resumo, /^\d+ de \d+$/);
+  const linhas = citacoesDoMes("2099-01");
+  const l = linhas.find((x) => x.pergunta === "pergunta de teste para a ia");
+  assert.ok(l && l.citado === 1 && l.posicao === 2);
+});
