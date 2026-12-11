@@ -1,0 +1,20 @@
+# chaves e dados reais do seu blog
+.env
+.env.*
+!.env.example
+config/blog.json
+config/logo.*
+config/google-conta-servico.json
+*.json.key
+
+# banco, saídas e registros
+data/
+logs/
+*.db
+*.db-wal
+*.db-shm
+
+# dependências
+node_modules/
+*.tsbuildinfo
+.DS_Store

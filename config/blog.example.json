@@ -1,0 +1,100 @@
+{
+  "site": {
+    "url": "https://blog.exemplo.com.br",
+    "nome": "Blog Exemplo",
+    "idioma": "pt-BR",
+    "pais": "BR"
+  },
+  "empresa": {
+    "nome": "Exemplo",
+    "produto": "um sistema de atendimento para equipes pequenas (troque pelo que a sua empresa vende, em uma frase).",
+    "linkChamada": "https://www.exemplo.com.br/teste-gratis?utm_source=blog&utm_medium=artigo&utm_campaign={slug}",
+    "textoBotao": "Testar grátis",
+    "tituloChamada": "Quer organizar o atendimento da sua equipe?",
+    "textoChamada": "Teste a Exemplo por 7 dias e veja as conversas da equipe num lugar só."
+  },
+  "autor": {
+    "nome": "Equipe Exemplo",
+    "assinatura": "Equipe Exemplo"
+  },
+  "marca": {
+    "corPrincipal": "#12A150",
+    "corEscura": "#0E6B3A",
+    "corMaisEscura": "#073A20",
+    "corClara": "#B6F0C2",
+    "fundo": "#F3FAF5",
+    "texto": "#17211B",
+    "fonte": "Plus Jakarta Sans",
+    "logo": "config/logo.png"
+  },
+  "imagens": {
+    "capa": { "largura": 1200, "altura": 1200 },
+    "compartilhamento": { "largura": 1200, "altura": 630 },
+    "margemSegura": 110
+  },
+  "publico": {
+    "quem": "donos e gestores de empresas pequenas que atendem clientes pelo WhatsApp",
+    "dores": [
+      "cliente esperando resposta",
+      "conversa perdida quando alguém sai da empresa",
+      "não saber quem respondeu o quê"
+    ]
+  },
+  "fatos": {
+    "verificados": [
+      "A Exemplo permite vários atendentes no mesmo número.",
+      "A Exemplo tem teste grátis de 7 dias."
+    ],
+    "naoAfirmar": [
+      "preços, descontos ou planos (eles mudam)",
+      "números de clientes, porcentagens ou resultados que não estejam nesta lista",
+      "recursos que a Exemplo ainda não tem"
+    ]
+  },
+  "proibicoes": {
+    "frases": ["o melhor sistema", "líder de mercado", "garantido"],
+    "regras": [
+      "Nunca citar concorrentes pelo nome.",
+      "Nunca prometer resultado (vendas, tempo, dinheiro)."
+    ]
+  },
+  "temas": {
+    "foco": ["atendimento", "whatsapp", "cliente", "equipe", "setor"],
+    "evitar": ["login", "baixar", "apk", "hack", "espionar"]
+  },
+  "pautas": [
+    { "palavra": "script de atendimento", "tipo": "novo", "nota": "modelos prontos para copiar" },
+    { "palavra": "como organizar o atendimento ao cliente", "tipo": "pilar" }
+  ],
+  "fontesOficiais": [
+    { "nome": "Central de ajuda do WhatsApp", "url": "https://faq.whatsapp.com/" }
+  ],
+  "noticias": {
+    "ativo": true,
+    "assunto": "WhatsApp Business e a API oficial do WhatsApp para empresas",
+    "fontesOficiais": [
+      { "nome": "Histórico da Cloud API do WhatsApp", "url": "https://developers.facebook.com/docs/whatsapp/cloud-api/changelog", "tipo": "pagina" },
+      { "nome": "Blog para desenvolvedores da Meta", "url": "https://developers.facebook.com/blog/feed/", "tipo": "atom" },
+      { "nome": "Notícias da Meta", "url": "https://about.fb.com/news/feed/", "tipo": "rss" }
+    ],
+    "buscaImprensa": ["\"WhatsApp Business\""]
+  },
+  "wordpress": {
+    "categoriaPadrao": null
+  },
+  "regras": {
+    "diaDaSemana": 1,
+    "hora": "09:00",
+    "fusoHorario": "America/Sao_Paulo",
+    "artigosPorSemana": 1,
+    "noticiasPorSemana": 1,
+    "palavrasMinimas": 1200,
+    "palavrasPilar": 2000,
+    "campeaCliquesMes": 100,
+    "fusoesAutomaticas": false,
+    "maxFusoesPorSemana": 1,
+    "aprovacoesAntesDoAutomatico": 4,
+    "impressoesMinimas": 50,
+    "quedaDePosicaoParaVoltar": 3
+  }
+}
