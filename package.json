@@ -2,6 +2,7 @@
   "name": "redator-drop",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Redator Drop: escreve, ilustra, publica e mede artigos de blog WordPress sozinho, guiado pela demanda real do Google. Instale conversando com o Claude Code.",
   "type": "module",
   "engines": {

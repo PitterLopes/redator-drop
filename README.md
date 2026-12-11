@@ -65,4 +65,6 @@ Veja [docs/arquitetura.md](docs/arquitetura.md).
 
 ---
 
+Licença [MIT](LICENSE): use, modifique e distribua à vontade, mantendo o aviso de autoria.
+
 Feito por [Pitter Lopes](https://github.com/PitterLopes), da [DropDesk](https://dropdesk.info). English: [README.en.md](README.en.md).
