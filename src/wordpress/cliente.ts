@@ -36,7 +36,7 @@ export interface ClienteWp {
   eu(): Promise<{ id: number; name: string; roles?: string[] }>;
 }
 
-class ClienteReal implements ClienteWp {
+export class ClienteReal implements ClienteWp {
   private base = `${blog().site.url}/wp-json`;
   private auth = "Basic " + Buffer.from(`${ambiente().wpUsuario}:${ambiente().wpSenhaAplicativo}`).toString("base64");
 
@@ -102,22 +102,43 @@ class ClienteReal implements ClienteWp {
     return this.req<Midia>("/wp/v2/media", { method: "POST", body: fd });
   }
 
+  /**
+   * 301 de um endereço para outro. Se o endereço já tem 301, atualiza o destino em vez de duplicar.
+   * Redirecionamentos que apontavam para o endereço antigo passam a apontar direto para o novo (sem cadeia).
+   * flag_query "pass": links com parâmetros (UTM) também redirecionam e levam os parâmetros junto.
+   */
   async criarRedirecionamento(de: string, para: string): Promise<void> {
-    const caminho = new URL(de, blog().site.url).pathname;
+    const caminho = (u: string) => new URL(u, blog().site.url).pathname.replace(/\/+$/, "") || "/";
+    const origem = caminho(de);
+    const existentes = await this.redirecionamentosCompletos();
     const grupos = await this.req<{ items: { id: number }[] }>("/redirection/v1/group");
     const grupo = grupos.items?.[0]?.id ?? 1;
-    await this.req("/redirection/v1/redirect", {
-      method: "POST",
-      body: JSON.stringify({
-        url: caminho,
-        match_type: "url",
-        action_type: "url",
-        action_code: 301,
-        action_data: { url: para },
-        group_id: grupo,
-        regex: false,
-      }),
+    const corpo = (url: string, g: number) => ({
+      url,
+      match_type: "url",
+      action_type: "url",
+      action_code: 301,
+      action_data: { url: para },
+      group_id: g,
+      regex: false,
+      match_data: { source: { flag_query: "pass", flag_case: true, flag_trailing: true, flag_regex: false } },
     });
+    const mesmo = existentes.find((r) => caminho(r.url) === origem);
+    if (mesmo) {
+      if (caminho(mesmo.action_data?.url ?? "") !== caminho(para))
+        await this.req(`/redirection/v1/redirect/${mesmo.id}`, { method: "POST", body: JSON.stringify(corpo(mesmo.url, mesmo.group_id)) });
+    } else {
+      await this.req("/redirection/v1/redirect", { method: "POST", body: JSON.stringify(corpo(origem + "/", grupo)) });
+    }
+    for (const r of existentes) {
+      if (r.id !== mesmo?.id && caminho(r.action_data?.url ?? "") === origem)
+        await this.req(`/redirection/v1/redirect/${r.id}`, { method: "POST", body: JSON.stringify(corpo(r.url, r.group_id)) });
+    }
+  }
+
+  private async redirecionamentosCompletos(): Promise<{ id: number; url: string; group_id: number; action_data: { url: string } }[]> {
+    const r = await this.req<{ items: { id: number; url: string; group_id: number; action_data: { url: string } }[] }>("/redirection/v1/redirect?per_page=200");
+    return r.items ?? [];
   }
 
   async listarRedirecionamentos(): Promise<{ de: string; para: string }[]> {

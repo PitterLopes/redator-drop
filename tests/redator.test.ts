@@ -116,3 +116,33 @@ test("campeã com posts repetidos: só acréscimos nela, 301 e lixo nos repetido
   assert.ok(r.some((x) => x.de.includes("respostas-rapidas-repetido")), "o repetido ganhou 301");
   assert.ok(!(await wp().listarPosts()).some((p) => p.id === repetido.id), "o repetido foi para o lixo");
 });
+
+test("301 no Redirection: não duplica, atualiza destino, desfaz cadeia e repassa parâmetros", async () => {
+  const { ClienteReal } = await import("../src/wordpress/cliente.ts");
+  const regras = [
+    { id: 1, url: "/antigo/", group_id: 1, action_data: { url: "https://blog.exemplo.com.br/campea/" } },
+    { id: 2, url: "/mais-antigo/", group_id: 1, action_data: { url: "https://blog.exemplo.com.br/repetido/" } },
+  ];
+  const chamadas: { url: string; metodo: string; corpo?: any }[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    chamadas.push({ url: String(url), metodo: init.method ?? "GET", corpo: init.body ? JSON.parse(String(init.body)) : undefined });
+    const json = String(url).includes("/group") ? { items: [{ id: 1 }] } : String(url).includes("/redirect?") ? { items: regras } : {};
+    return new Response(JSON.stringify(json), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const c = new ClienteReal();
+    // endereço que já redireciona para o mesmo destino: nada novo é criado
+    await c.criarRedirecionamento("https://blog.exemplo.com.br/antigo/", "https://blog.exemplo.com.br/campea/");
+    assert.equal(chamadas.filter((x) => x.metodo === "POST").length, 0);
+    // endereço novo: cria com parâmetros repassados, e a regra que apontava para ele passa a ir direto ao destino
+    chamadas.length = 0;
+    await c.criarRedirecionamento("https://blog.exemplo.com.br/repetido/", "https://blog.exemplo.com.br/campea/");
+    const posts = chamadas.filter((x) => x.metodo === "POST");
+    assert.equal(posts.length, 2);
+    assert.ok(posts[0].url.endsWith("/redirection/v1/redirect") && posts[0].corpo.url === "/repetido/" && posts[0].corpo.match_data.source.flag_query === "pass");
+    assert.ok(posts[1].url.endsWith("/redirection/v1/redirect/2") && posts[1].corpo.action_data.url === "https://blog.exemplo.com.br/campea/");
+  } finally {
+    globalThis.fetch = original;
+  }
+});

@@ -156,6 +156,12 @@ Formato: {"acrescimos":[{"depoisDoTitulo":"texto EXATO de um subtítulo existent
 ${ESTRUTURA_JSON}`,
     esforco: "high",
   });
+  // Acréscimo que repete a página sai do plano (não bloqueia): o resto segue, e "nada a acrescentar" também é válido.
+  const repetidos = await revisarRepeticao(r.acrescimos, m.textoAlvo ?? m.textoAtual ?? "");
+  if (repetidos.size) {
+    registrar("info", `${repetidos.size} acréscimo(s) repetiam a página e saíram: ${[...repetidos.values()].join(" | ").slice(0, 400)}`);
+    r.acrescimos = r.acrescimos.filter((_, i) => !repetidos.has(i + 1));
+  }
   const comoArtigo: Artigo = {
     titulo: "",
     slug: "campea",
@@ -168,7 +174,6 @@ ${ESTRUTURA_JSON}`,
     fontes: [],
   };
   const problemas = [
-    ...(await revisarRepeticao(r.acrescimos, m.textoAlvo ?? m.textoAtual ?? "")),
     ...checarAfirmacoes(textoDoArtigo(comoArtigo), m.fontes.map((f) => f.texto).join("\n")),
     ...(await checarLinks(comoArtigo, m.urlsInternas, m.externosPermitidos)),
     ...checarRepeticao(textoDoArtigo(comoArtigo), m.textoAlvo ?? m.textoAtual ?? ""),
@@ -177,8 +182,8 @@ ${ESTRUTURA_JSON}`,
 }
 
 /** Segunda leitura (IA rápida): algum acréscimo repete uma ideia que a página já explica? */
-async function revisarRepeticao(acrescimos: Acrescimo[], textoAtual: string): Promise<Problema[]> {
-  if (!acrescimos.length) return [];
+async function revisarRepeticao(acrescimos: Acrescimo[], textoAtual: string): Promise<Map<number, string>> {
+  if (!acrescimos.length) return new Map();
   const lista = acrescimos
     .map((a, i) => `### Acréscimo ${i + 1} (entra em: ${a.depoisDoTitulo})\n${textoDoArtigo({ blocos: a.blocos })}`)
     .join("\n\n");
@@ -197,10 +202,11 @@ ${lista}
 
 Responda: {"repetidos":[{"acrescimo":1,"ideia":"o que já está na página, em poucas palavras"}]} (lista vazia se nada se repete).`,
     });
-    return (r.repetidos ?? []).map((x) => ({ tipo: "estrutura", texto: `Acréscimo ${x.acrescimo} repete o que a página já tem: ${x.ideia}` }) as Problema);
+    return new Map((r.repetidos ?? []).map((x) => [Number(x.acrescimo), x.ideia] as [number, string]));
   } catch (e) {
-    registrar("aviso", `Conferência de repetição não rodou: ${(e as Error).message}`);
-    return [];
+    // Sem a conferência, não dá para garantir que não repete: barra tudo e deixa só os redirecionamentos.
+    registrar("aviso", `Conferência de repetição não rodou (${(e as Error).message}); os acréscimos ficam de fora`);
+    return new Map(acrescimos.map((_, i) => [i + 1, "conferência não rodou"] as [number, string]));
   }
 }
 
