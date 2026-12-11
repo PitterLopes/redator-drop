@@ -168,3 +168,14 @@ test("citação por IA: anota se o blog aparece entre as fontes e em que posiç�
   const l = linhas.find((x) => x.pergunta === "pergunta de teste para a ia");
   assert.ok(l && l.citado === 1 && l.posicao === 2);
 });
+
+test("ideias de vídeo: gera, não repete o título e marca como gravado", async () => {
+  const { gerarIdeiasDeVideo, ideiasDeVideo, marcarIdeia } = await import("../src/etapas/videos.ts");
+  const { blog } = await import("../src/config.ts");
+  blog().videos = { ativo: true, tema: "tema de teste", porSemana: 3 };
+  assert.equal(await gerarIdeiasDeVideo(), 1);
+  assert.equal(await gerarIdeiasDeVideo(), 0);
+  const i = ideiasDeVideo("nova")[0];
+  marcarIdeia(i.id, "gravado");
+  assert.equal(ideiasDeVideo("nova").length, 0);
+});

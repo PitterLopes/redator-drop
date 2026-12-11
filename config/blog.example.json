@@ -82,6 +82,11 @@
   "wordpress": {
     "categoriaPadrao": null
   },
+  "videos": {
+    "ativo": false,
+    "porSemana": 5,
+    "tema": ""
+  },
   "citacoes": {
     "ativo": true,
     "modelo": "perplexity/sonar",

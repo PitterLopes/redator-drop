@@ -1,5 +1,6 @@
 // O relógio do Redator Drop: mede todo dia, prepara o artigo no dia marcado, procura notícia, publica o que foi aprovado
 // e revisa o que fez 4 semanas antes. Cada rodada acontece uma vez só (fica marcada no banco).
+import { gerarIdeiasDeVideo } from "./etapas/videos.ts";
 import { medirCitacoes } from "./etapas/citacoes.ts";
 import { ambiente, blog } from "./config.ts";
 import { atualizarTrabalho, banco, registrar } from "./db.ts";
@@ -86,6 +87,7 @@ export async function passo(): Promise<void> {
       });
     }
     if (agora.hora >= r.hora && blog().noticias.ativo) await umaVez(`noticias:${agora.dia}`, async () => String((await prepararNoticia()) ?? "nada"));
+    if (blog().videos && blog().videos!.ativo !== false) await umaVez(`videos:${agora.semana}`, async () => `${await gerarIdeiasDeVideo()} ideias`);
     await umaVez(`citacoes:${agora.dia.slice(0, 7)}`, () => medirCitacoes(agora.dia.slice(0, 7)));
     await umaVez(`revisao:${agora.dia}`, async () => `${await revisarPublicados()} revisados`);
     await publicarAprovados();

@@ -24,6 +24,7 @@ interface Candidato {
   posicao: number;
   paginas: { url: string; impressoes: number; posicao: number }[];
   nota?: string;
+  prioridade?: boolean;
 }
 
 /** Pautas que o próprio sistema agenda (ex.: rever uma notícia depois do prazo dela). */
@@ -74,7 +75,7 @@ export function candidatos(): Candidato[] {
     if (lista.length >= 25) break;
   }
   for (const p of pautasExtras()) lista.push({ palavra: p.palavra, origem: "fila", impressoes: 0, posicao: 0, paginas: [], nota: p.nota });
-  for (const p of b.pautas) lista.push({ palavra: p.palavra, origem: "fila", impressoes: 0, posicao: 0, paginas: [], nota: [p.tipo, p.nota].filter(Boolean).join(" - ") });
+  for (const p of b.pautas) lista.push({ palavra: p.palavra, origem: "fila", impressoes: 0, posicao: 0, paginas: [], nota: [p.tipo, p.nota].filter(Boolean).join(" - "), prioridade: !!p.prioridade });
   return lista.filter((c) => !jaFeito(c.palavra));
 }
 
@@ -91,19 +92,33 @@ export async function escolherPauta(): Promise<Decisao | null> {
   for (const c of cands.slice(0, 20)) for (const p of parecidos(c.palavra, posts, 5)) relacionados.set(p.id, p);
   const podeJuntar = b.regras.maxFusoesPorSemana > fusoesNaSemana();
 
+  // Página mexida há pouco fica em observação até a revisão de 4 semanas: as buscas que caem nela não voltam a ser pauta.
+  const recentes = new Set(
+    (banco().prepare("SELECT alvo_post_id AS id, url FROM trabalhos WHERE criado_em >= datetime('now','-28 days') AND (status = 'publicado' OR nota LIKE 'Nada a fazer%')").all() as { id: number | null; url: string | null }[])
+      .flatMap((r) => [r.url ? normalizarUrl(r.url) : "", r.id ? (posts.find((x) => x.id === r.id)?.url ?? "") : ""])
+      .filter(Boolean),
+  );
+  for (let i = cands.length - 1; i >= 0; i--) if (cands[i].origem === "search-console" && cands[i].paginas[0] && recentes.has(cands[i].paginas[0].url)) cands.splice(i, 1);
+  if (!cands.length) {
+    registrar("aviso", "Nenhuma pauta nova nesta semana: as buscas com demanda caem em páginas mexidas há menos de 4 semanas e a fila está vazia");
+    return null;
+  }
+  cands.sort((a, b2) => Number(!!b2.prioridade) - Number(!!a.prioridade));
+
   const usuario = `Escolha UMA pauta para esta semana.
 
 ## Candidatos (busca, origem, impressões e posição média em 28 dias, páginas do blog que aparecem)
 ${cands
   .slice(0, 30)
-  .map((c) => `- "${c.palavra}" | ${c.origem}${c.nota ? ` (${c.nota})` : ""} | ${c.impressoes} impressões | posição ${c.posicao || "-"} | páginas: ${c.paginas.map((p) => `${p.url} (${p.impressoes} imp., pos. ${p.posicao})`).join("; ") || "nenhuma"}`)
+  .map((c) => `- "${c.palavra}" | ${c.origem}${c.prioridade ? " | PRIORIDADE" : ""}${c.nota ? ` (${c.nota})` : ""} | ${c.impressoes} impressões | posição ${c.posicao || "-"} | páginas: ${c.paginas.map((p) => `${p.url} (${p.impressoes} imp., pos. ${p.posicao})`).join("; ") || "nenhuma"}`)
   .join("\n")}
 
 ## Posts do blog parecidos com os candidatos (id | título | endereço | desempenho 28 dias)
 ${[...relacionados.values()].map((p) => `- ${p.id} | ${p.titulo} | ${p.url} | ${p.cliques28} cliques, ${p.impressoes28} impressões${campeas.has(p.url) ? " | CAMPEÃ" : ""}`).join("\n") || "- (nenhum)"}
 
 ## Regras de decisão
-- Prefira demanda comprovada: buscas do Search Console com muitas impressões e posição entre 8 e 40 rendem mais rápido. A fila do blog.json vale quando não há candidato melhor.
+- Candidatos marcados PRIORIDADE são a linha editorial que o dono do blog pediu: escolha um deles enquanto houver, na ordem da lista, a menos que o assunto já esteja coberto por um post publicado nas últimas 4 semanas.
+- Sem PRIORIDADE na lista, prefira demanda comprovada: buscas do Search Console com muitas impressões e posição entre 8 e 40 rendem mais rápido. A fila do blog.json vale quando não há candidato melhor.
 - "novo": nenhum post trata do assunto.
 - "atualizar": já existe UM post que trata do assunto (reescreve no mesmo endereço). Use o id dele em alvoPostId.
 - "acrescentar": o post que trata do assunto é CAMPEÃ (traz muitos cliques). Só acréscimos; nunca reescrever.

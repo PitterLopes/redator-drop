@@ -7,6 +7,7 @@ import { atualizarTrabalho, banco, gravarEstado, registrar, trabalho, type Traba
 import { escapar } from "../artigo.ts";
 import { gastoDoMes } from "../ia/openrouter.ts";
 import { aprovacoesSemMudanca, podeMexerNoSite, prepararNoticia, prepararSemana } from "../etapas/preparar.ts";
+import { gerarIdeiasDeVideo, ideiasDeVideo, marcarIdeia, type IdeiaVideo } from "../etapas/videos.ts";
 import { citacoesDoMes } from "../etapas/citacoes.ts";
 import { agoraNoFuso, estaOcupado, passo, publicarAprovados } from "../rotina.ts";
 
@@ -52,11 +53,12 @@ button.sec{background:#e7ece9;color:#17211b}button.perigo{background:#b91c1c}for
 h3{margin:26px 0 10px;font-size:16px}.conta{background:#b45309;color:#fff;border-radius:999px;padding:1px 9px;font-size:13px}
 .pend{display:flex;justify-content:space-between;align-items:center;gap:16px;background:#fff;border-radius:12px;padding:14px 18px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.06);text-decoration:none;color:inherit;border-left:5px solid #b45309}
 .pend b{display:block;font-size:16px}.pend small{color:#5b6b62}.pend .ir{color:${m.corPrincipal};font-weight:700;white-space:nowrap}.pend.prob{border-left-color:#b91c1c}.pend .erro{display:block;color:#b91c1c;font-size:13px}
+.video{margin-bottom:12px}.video b{font-size:17px;display:block;margin:2px 0 6px}.video ol{margin:6px 0 8px 20px;padding:0}.video p{margin:6px 0}
 .vazio{background:#fff;border-radius:12px;padding:16px 18px;color:#5b6b62;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .barra{height:6px;background:#e7ece9;border-radius:999px;margin-top:8px;overflow:hidden}.barra i{display:block;height:100%;background:${m.corPrincipal}}
 .num{text-align:right;white-space:nowrap}.nota{color:#5b6b62;font-size:13px}details{margin-top:18px}summary{cursor:pointer;color:#5b6b62;font-weight:600;margin-bottom:10px}
 .previa img{max-width:100%}.previa table{box-shadow:none}pre{white-space:pre-wrap;background:#fff;padding:12px;border-radius:10px;font-size:13px}
-</style></head><body><header><b>Redator Drop</b><span>${escapar(blog().site.nome)}</span><a href="/">Painel</a><a href="/registro">Registro</a></header><main>${corpo}</main></body></html>`;
+</style></head><body><header><b>Redator Drop</b><span>${escapar(blog().site.nome)}</span><a href="/">Painel</a><a href="/videos">Vídeos</a><a href="/registro">Registro</a></header><main>${corpo}</main></body></html>`;
 }
 
 function etiqueta(status: string): string {
@@ -201,6 +203,14 @@ function inicio(): string {
     ? `<details><summary>Citado por IA em ${citadas} de ${cit.length} perguntas (${escapar(cit[0].mes.slice(5))}/${escapar(cit[0].mes.slice(0, 4))})</summary><table><tr><th>Pergunta feita à IA</th><th>O blog foi citado?</th><th>Quem a IA citou primeiro</th></tr>${linhasCit}</table><p class="nota">Uma IA com busca na internet responde cada pergunta e o sistema anota as fontes que ela citou. É uma amostra de um dia: o resultado varia a cada consulta.</p></details>`
     : "";
 
+  const novasIdeias = blog().videos && blog().videos!.ativo !== false ? ideiasDeVideo("nova") : [];
+  const blocoVideos = novasIdeias.length
+    ? `<h3>Ideias de vídeo para o YouTube <span class="conta" style="background:#1d4ed8">${novasIdeias.length}</span></h3>${novasIdeias
+        .slice(0, 3)
+        .map((i) => `<a class="pend" style="border-left-color:#1d4ed8" href="/videos"><div><small>${escapar(i.duracao)}${i.busca ? ` · busca: “${escapar(i.busca)}”` : ""}</small><b>${escapar(i.titulo)}</b></div><span class="ir">Ver roteiro →</span></a>`)
+        .join("")}${novasIdeias.length > 3 ? `<p class="nota"><a href="/videos">Ver as ${novasIdeias.length} ideias</a></p>` : ""}`
+    : "";
+
   const atualizar = estaOcupado() || andamento.length ? `<meta http-equiv="refresh" content="20">` : "";
   return pagina(
     "Painel",
@@ -215,6 +225,7 @@ function inicio(): string {
 ${fazendo}
 <h3>No site</h3>${tabelaPub}
 <p class="nota">Os cliques vêm das buscas que o Search Console mostra. Ele esconde as buscas raras, então o total real costuma ser maior.</p>
+${blocoVideos}
 ${blocoCit}
 ${historico.length ? `<details><summary>Descartados e simulações (${historico.length})</summary><table>${linhasHist}</table></details>` : ""}
 <details><summary>Fazer agora, sem esperar o dia marcado</summary><p>${botao("/rodar/semana", "Preparar um artigo", "sec")} ${botao("/rodar/noticia", "Procurar uma notícia", "sec")} ${botao("/rodar/passo", "Medir o Google e revisar", "sec")}</p></details>`,
@@ -241,6 +252,28 @@ ${t.erro ? `<small>Problemas</small><pre>${escapar(t.erro)}</pre>` : ""}${t.nota
     /* plano ilegível */
   }
   return pagina(`Trabalho ${id}`, `<p><a href="/">← voltar</a></p><h2>${escapar(NOMES[t.tipo] ?? t.tipo)}: ${escapar(t.palavra)} ${etiqueta(t.status)}</h2>${botoes}${plano}<div class="previa">${previa}</div>`);
+}
+
+function cartaoVideo(i: IdeiaVideo, comBotoes: boolean): string {
+  const topicos = (JSON.parse(i.roteiro || "[]") as string[]).map((t) => `<li>${escapar(t)}</li>`).join("");
+  const acoes = comBotoes && i.status === "nova" ? `<p>${botao(`/videos/${i.id}/gravado`, "Já gravei", "sec")} ${botao(`/videos/${i.id}/descartada`, "Descartar", "sec")}</p>` : "";
+  return `<div class="c video"><small>${escapar(i.duracao)}${i.busca ? ` · busca: “${escapar(i.busca)}”` : ""}${i.status !== "nova" ? ` · ${i.status === "gravado" ? "gravado" : "descartada"}` : ""}</small><b>${escapar(i.titulo)}</b>
+<p><b style="font-size:14px">Abertura:</b> ${escapar(i.gancho)}</p><ol>${topicos}</ol>
+<p class="nota">${escapar(i.motivo)}${i.artigo ? ` · <a href="${escapar(i.artigo)}" target="_blank">artigo para citar na descrição ↗</a>` : ""}</p>${acoes}</div>`;
+}
+
+function videosHtml(): string {
+  const todas = ideiasDeVideo();
+  const novas = todas.filter((i) => i.status === "nova");
+  const outras = todas.filter((i) => i.status !== "nova");
+  const v = blog().videos;
+  if (!v || v.ativo === false) return pagina("Vídeos", `<div class="vazio">As ideias de vídeo estão desligadas. Para ligar, acrescente <code>"videos": { "ativo": true, "tema": "..." }</code> no <code>config/blog.json</code>.</div>`);
+  return pagina(
+    "Vídeos",
+    `<h2 style="margin:0 0 4px">Ideias de vídeo para o YouTube</h2><p class="nota">Tema: ${escapar(v.tema ?? blog().temas.foco.join(", "))}. O sistema sugere ${v.porSemana ?? 5} por semana; você grava. ${botao("/videos/gerar", "Gerar mais ideias agora", "sec")}</p>
+${novas.map((i) => cartaoVideo(i, true)).join("") || `<div class="vazio">Nenhuma ideia nova. Clique em “Gerar mais ideias agora”.</div>`}
+${outras.length ? `<details><summary>Gravados e descartados (${outras.length})</summary>${outras.map((i) => cartaoVideo(i, false)).join("")}</details>` : ""}`,
+  );
 }
 
 function registroHtml(): string {
@@ -285,6 +318,7 @@ async function tratar(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.method === "GET") {
     if (url.pathname === "/") return html(inicio());
     if (url.pathname === "/registro") return html(registroHtml());
+    if (url.pathname === "/videos") return html(videosHtml());
     let m = url.pathname.match(/^\/trabalho\/(\d+)$/);
     if (m) return html(detalhe(Number(m[1])));
     m = url.pathname.match(/^\/arquivo\/(\d+)\/([^/]+)$/);
@@ -317,6 +351,15 @@ async function tratar(req: IncomingMessage, res: ServerResponse): Promise<void> 
       registrar("info", `Trabalho ${id} recusado no painel`);
     }
     return voltarPara("/");
+  }
+  m = url.pathname.match(/^\/videos\/(\d+)\/(gravado|descartada)$/);
+  if (m) {
+    marcarIdeia(Number(m[1]), m[2] as "gravado" | "descartada");
+    return voltarPara("/videos");
+  }
+  if (url.pathname === "/videos/gerar") {
+    emSegundoPlano("vídeos", gerarIdeiasDeVideo);
+    return voltarPara("/videos");
   }
   if (url.pathname === "/envio-real/ligar") {
     const a = ambiente();

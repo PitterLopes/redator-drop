@@ -118,9 +118,14 @@ async function finalizar(id: number, plano: Plano, pasta: string): Promise<void>
 
 /** A rodada da semana: pauta → texto → revisão → imagens → pasta. Devolve o id do trabalho. */
 export async function prepararSemana(): Promise<number | null> {
-  const d = await escolherPauta();
-  if (!d) return null;
-  return prepararDecisao(d);
+  // Se a pauta escolhida não tiver nada a fazer (a campeã já responde tudo), tenta a próxima, até 3 vezes.
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    const d = await escolherPauta();
+    if (!d) return null;
+    const id = await prepararDecisao(d);
+    if (!(trabalho(id).nota ?? "").startsWith("Nada a fazer")) return id;
+  }
+  return null;
 }
 
 export async function prepararDecisao(d: Decisao): Promise<number> {
@@ -133,6 +138,11 @@ export async function prepararDecisao(d: Decisao): Promise<number> {
       plano.acrescimos = r.acrescimos;
       plano.seo = r.seo;
       plano.problemas = r.problemas;
+      if (!r.acrescimos.length && !(d.juntarPostIds ?? []).length && !r.problemas.length) {
+        atualizarTrabalho(id, { status: "recusado", nota: "Nada a fazer: a página campeã já responde essas buscas", plano: JSON.stringify(plano) });
+        registrar("info", `Trabalho ${id}: nada a acrescentar na página campeã; a pauta fica em observação por 4 semanas`);
+        return id;
+      }
       const pasta = criarPasta(d.palavra);
       desenharTudo(plano, pasta, null, r.acrescimos.flatMap((a) => a.blocos));
       await finalizar(id, plano, pasta);

@@ -89,6 +89,13 @@ function migrar(d: DatabaseSync): void {
       PRIMARY KEY (mes, pergunta)
     );
 
+    -- Ideias de vídeo para o YouTube (o sistema sugere; a pessoa grava).
+    CREATE TABLE IF NOT EXISTS ideias_video (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, em TEXT NOT NULL DEFAULT (datetime('now')),
+      titulo TEXT NOT NULL, busca TEXT NOT NULL, gancho TEXT NOT NULL, roteiro TEXT NOT NULL,
+      duracao TEXT NOT NULL, artigo TEXT, motivo TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'nova'
+    );
+
     CREATE TABLE IF NOT EXISTS registro (
       id INTEGER PRIMARY KEY AUTOINCREMENT, em TEXT NOT NULL DEFAULT (datetime('now')),
       nivel TEXT NOT NULL, texto TEXT NOT NULL

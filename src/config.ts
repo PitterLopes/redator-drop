@@ -16,6 +16,8 @@ export interface Pauta {
   palavra: string;
   tipo?: "novo" | "atualizar" | "juntar" | "pilar";
   nota?: string;
+  /** Linha editorial que vem antes das buscas do Search Console. */
+  prioridade?: boolean;
 }
 
 export interface Blog {
@@ -57,6 +59,8 @@ export interface Blog {
     assunto: string;
   };
   wordpress: { categoriaPadrao: number | null };
+  /** Ideias de vídeo para o YouTube, geradas uma vez por semana e mostradas no painel. */
+  videos?: { ativo?: boolean; tema?: string; porSemana?: number };
   /** Medição mensal: as IAs com busca citam o blog? `perguntas` são temas extras além do que o sistema publicou. */
   citacoes?: { ativo?: boolean; modelo?: string; maximoPorMes?: number; perguntas?: string[] };
   regras: {
