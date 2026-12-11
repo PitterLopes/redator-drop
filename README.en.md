@@ -23,4 +23,6 @@ Open [Claude Code](https://claude.com/claude-code) (or Codex) in an empty folder
 
 The AI follows [CLAUDE.md](CLAUDE.md) and walks you through everything, including creating a WordPress site if you don't have one. Manual steps: [SETUP.md](SETUP.md).
 
+**Recommended model and effort.** To install and configure it for your company, use **Claude Opus 5.5 at high effort** in Claude Code (Sonnet 5.5 at high effort is fine for the mechanical steps; go back to Opus for `config/blog.json` and for reviewing the first test article; Haiku is not recommended). Articles are written through OpenRouter with `anthropic/claude-opus-5.5` (high effort), `claude-haiku-5.5` for triage and `claude-sonnet-5.5` as fallback. Details in the Portuguese [README](README.md#modelo-e-esforço-recomendados).
+
 Starts in simulation mode; publishing needs two switches (`.env` and a panel button), and the first articles wait for your approval.

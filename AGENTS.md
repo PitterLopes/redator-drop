@@ -7,6 +7,10 @@ Você (Claude Code, Codex ou outra IA de código) está ajudando uma pessoa a in
 
 A pessoa provavelmente **não é programadora**. Este arquivo é o seu roteiro.
 
+## Modelo e esforço
+
+Recomendado para conduzir esta instalação: **Claude Opus 5.5 com esforço alto**. Sonnet 5.5 com esforço alto serve para as etapas mecânicas (2 a 5). Se você é um modelo menor que esses, diga isso à pessoa antes da etapa 6 (o `config/blog.json`) e antes de avaliar o primeiro artigo, e sugira trocar com o seletor de modelo da sua ferramenta: nessas duas etapas um erro de julgamento vira erro publicado no site dela. A tabela completa está no README.
+
 ## Como conversar
 
 - Português simples, frases curtas, sem jargão. Quando um termo técnico for inevitável (DNS, plugin, chave), explique em meia frase.
@@ -45,7 +49,7 @@ Se não, siga a instalação abaixo.
 Explique em poucas linhas o que o Redator Drop faz (primeiro parágrafo deste arquivo) e o que vai precisar:
 - um blog **WordPress** (se não tiver, vocês criam juntos na etapa 3);
 - o **Google Search Console** do blog (grátis);
-- uma conta na **OpenRouter** com créditos para a IA. Custo estimado: de US$ 1 a 1,50 por artigo, perto de US$ 10 por mês com 4 artigos e até 4 notícias. Fica um teto de US$ 20 por mês;
+- uma conta na **OpenRouter** com créditos para a IA. Custo estimado: de US$ 1 a 2 por artigo, perto de US$ 10 por mês com 4 artigos e até 4 notícias. Fica um teto de US$ 20 por mês;
 - o computador ligado no dia e hora marcados (o sistema roda nele).
 
 Pergunte: já tem WordPress? Qual o endereço? Usa Mac, Windows ou Linux?
@@ -123,7 +127,7 @@ Copie `config/blog.example.json` para `config/blog.json` e preencha **conversand
 - `pautas`: a fila inicial. Depois de `npm run medir`, olhe com ela as buscas do Search Console e sugira 5 a 10 pautas com demanda.
 - `fontesOficiais`: páginas oficiais que a IA pode citar e usar para conferir fatos.
 - `noticias`: se ela quer a notícia semanal, o assunto, e as fontes oficiais (RSS, Atom ou páginas de histórico de mudanças). Teste cada endereço com `curl -s -o /dev/null -w "%{http_code}"` antes de pôr.
-- `regras`: dia (0 = domingo … 6 = sábado) e hora do artigo; `campeaCliquesMes` (a partir de quantos cliques por mês uma página é "campeã" e só recebe acréscimos); `fusoesAutomaticas` (juntar posts repetidos sozinho, com 301); `aprovacoesAntesDoAutomatico` (quantos artigos ela aprova antes do sistema publicar sozinho).
+- `regras`: dia (0 = domingo … 6 = sábado) e hora do artigo; `campeaCliquesMes` (a partir de quantos cliques por mês uma página é "campeã" e só recebe acréscimos); `fusoesAutomaticas` (juntar posts repetidos sozinho, com 301); `aprovacoesAntesDoAutomatico` (quantos artigos ela aprova antes do sistema publicar sozinho; `0` = publica sem aprovação desde o primeiro, e quem barra o artigo com problema são as checagens e a revisão de fatos pela IA. Só use `0` se ela pedir, com as palavras dela, para não acompanhar).
 
 ### Etapa 7: conferir tudo
 
@@ -143,7 +147,7 @@ npm run rodar
 npm start
 ```
 
-`medir` guarda 16 meses do Search Console. `rodar` escolhe a pauta e escreve com a IA de verdade (custa cerca de US$ 1). `npm start` abre o painel em `http://localhost:3200`. Mostre a prévia: título, texto, imagens, por que essa pauta. Ajuste o `blog.json` com o que ela não gostar e rode de novo se precisar. Pare o `npm start` com Ctrl+C.
+`medir` guarda 16 meses do Search Console. `rodar` escolhe a pauta e escreve com a IA de verdade (custa de US$ 1 a 2). `npm start` abre o painel em `http://localhost:3200`. Mostre a prévia: título, texto, imagens, por que essa pauta. Ajuste o `blog.json` com o que ela não gostar e rode de novo se precisar. Pare o `npm start` com Ctrl+C.
 
 ### Etapa 9: ligar (só com o "pode ligar" dela)
 

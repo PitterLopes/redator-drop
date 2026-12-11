@@ -7,7 +7,7 @@ import { atualizarTrabalho, banco, gravarEstado, registrar, trabalho, type Traba
 import { escapar } from "../artigo.ts";
 import { gastoDoMes } from "../ia/openrouter.ts";
 import { aprovacoesSemMudanca, podeMexerNoSite, prepararNoticia, prepararSemana } from "../etapas/preparar.ts";
-import { estaOcupado, passo, publicarAprovados } from "../rotina.ts";
+import { agoraNoFuso, estaOcupado, passo, publicarAprovados } from "../rotina.ts";
 
 const NOMES: Record<string, string> = {
   novo: "Artigo novo",
@@ -46,6 +46,14 @@ button{font:inherit;border:0;border-radius:10px;padding:8px 14px;cursor:pointer;
 button.sec{background:#e7ece9;color:#17211b}button.perigo{background:#b91c1c}form{display:inline}
 .aviso{background:#fff7d6;border:1px solid #f1d27a;border-radius:12px;padding:12px 16px;margin-bottom:16px}
 .ok{background:#e6f6ec;border:1px solid #a7dcb8}.previa{background:#fff;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.estado{display:flex;justify-content:space-between;align-items:center;gap:16px;border-radius:14px;padding:16px 20px;margin-bottom:16px;font-size:15px}.estado b{font-size:18px}
+.estado.verde{background:#e6f6ec;border:1px solid #a7dcb8}.estado.amarelo{background:#fff7d6;border:1px solid #f1d27a}
+h3{margin:26px 0 10px;font-size:16px}.conta{background:#b45309;color:#fff;border-radius:999px;padding:1px 9px;font-size:13px}
+.pend{display:flex;justify-content:space-between;align-items:center;gap:16px;background:#fff;border-radius:12px;padding:14px 18px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.06);text-decoration:none;color:inherit;border-left:5px solid #b45309}
+.pend b{display:block;font-size:16px}.pend small{color:#5b6b62}.pend .ir{color:${m.corPrincipal};font-weight:700;white-space:nowrap}.pend.prob{border-left-color:#b91c1c}.pend .erro{display:block;color:#b91c1c;font-size:13px}
+.vazio{background:#fff;border-radius:12px;padding:16px 18px;color:#5b6b62;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.barra{height:6px;background:#e7ece9;border-radius:999px;margin-top:8px;overflow:hidden}.barra i{display:block;height:100%;background:${m.corPrincipal}}
+.num{text-align:right;white-space:nowrap}.nota{color:#5b6b62;font-size:13px}details{margin-top:18px}summary{cursor:pointer;color:#5b6b62;font-weight:600;margin-bottom:10px}
 .previa img{max-width:100%}.previa table{box-shadow:none}pre{white-space:pre-wrap;background:#fff;padding:12px;border-radius:10px;font-size:13px}
 </style></head><body><header><b>Redator Drop</b><span>${escapar(blog().site.nome)}</span><a href="/">Painel</a><a href="/registro">Registro</a></header><main>${corpo}</main></body></html>`;
 }
@@ -59,36 +67,135 @@ function botao(acao: string, texto: string, classe = ""): string {
   return `<form method="post" action="${acao}"><button class="${classe}">${escapar(texto)}</button></form>`;
 }
 
+const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+/** Data da próxima rodada semanal, no fuso do blog (ex.: "segunda, 14/12 às 09:00"). */
+function proximaRodada(): string {
+  const r = blog().regras;
+  const agora = agoraNoFuso();
+  const feita = !!banco().prepare("SELECT 1 FROM rodadas WHERE chave = ?").get(`semana:${agora.semana}`);
+  let falta = (r.diaDaSemana - agora.diaDaSemana + 7) % 7;
+  const jaPassou = falta > 0 ? (agora.diaDaSemana + 6) % 7 > (r.diaDaSemana + 6) % 7 : agora.hora >= r.hora;
+  if (falta === 0 && jaPassou) falta = feita ? 7 : 0;
+  if (!feita && jaPassou && falta !== 7) return "na próxima volta do relógio (até 10 min)";
+  const d = new Date(`${agora.dia}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + falta);
+  return `${DIAS[r.diaDaSemana]}, ${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")} às ${r.hora}`;
+}
+
+/** Cliques e impressões do blog nos últimos 28 dias medidos e nos 28 anteriores. */
+function resultado28(): { cliques: number; impressoes: number; cliquesAntes: number; impressoesAntes: number; ate: string | null } {
+  const fim = (banco().prepare("SELECT MAX(dia) AS d FROM metricas").get() as { d: string | null }).d;
+  if (!fim) return { cliques: 0, impressoes: 0, cliquesAntes: 0, impressoesAntes: 0, ate: null };
+  const soma = (de: string, ate: string) =>
+    banco().prepare("SELECT COALESCE(SUM(cliques),0) AS c, COALESCE(SUM(impressoes),0) AS i FROM metricas WHERE dia > date(?, ?) AND dia <= date(?, ?)").get(fim, de, fim, ate) as { c: number; i: number };
+  const agora = soma("-28 days", "+0 days");
+  const antes = soma("-56 days", "-28 days");
+  return { cliques: agora.c, impressoes: agora.i, cliquesAntes: antes.c, impressoesAntes: antes.i, ate: fim };
+}
+
+function variacao(agora: number, antes: number): string {
+  if (!antes) return "";
+  const p = Math.round(((agora - antes) / antes) * 100);
+  const cor = p > 0 ? "#15803d" : p < 0 ? "#b91c1c" : "#5b6b62";
+  return `<span style="color:${cor};font-weight:600">${p > 0 ? "▲" : p < 0 ? "▼" : "="} ${Math.abs(p)}%</span> <small style="display:inline">contra os 28 dias antes</small>`;
+}
+
+function tituloDe(t: Trabalho): string {
+  try {
+    const p = JSON.parse(t.plano ?? "{}") as { artigo?: { titulo?: string }; acrescimos?: unknown[]; decisao?: { juntarPostIds?: number[] } };
+    if (p.artigo?.titulo) return p.artigo.titulo;
+    const n = p.decisao?.juntarPostIds?.length ?? 0;
+    if (n && !(p.acrescimos ?? []).length) return `${n} post(s) repetido(s) juntado(s) à página “${t.palavra}”`;
+  } catch {
+    /* sem plano */
+  }
+  return t.palavra;
+}
+
+function data(iso: string | null | undefined): string {
+  return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "";
+}
+
 function inicio(): string {
   const a = ambiente();
   const r = blog().regras;
-  const lista = banco().prepare("SELECT * FROM trabalhos ORDER BY id DESC LIMIT 60").all() as unknown as Trabalho[];
-  const espera = lista.filter((t) => t.status === "aguardando").length;
+  const lista = banco().prepare("SELECT * FROM trabalhos ORDER BY id DESC LIMIT 200").all() as unknown as Trabalho[];
   const envio = podeMexerNoSite();
-  const dias = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-  let avisos = "";
-  if (a.modo === "simulacao" || !a.publicarDeVerdade)
-    avisos += `<div class="aviso"><b>Modo simulação.</b> O Redator Drop escreve e mostra aqui, mas não mexe no site. Para publicar de verdade: <code>MODO=aprovacao</code> (ou <code>automatico</code>) e <code>PUBLICAR_DE_VERDADE=true</code> no <code>.env</code>, reinicie, e ligue o envio real abaixo.</div>`;
+  const simulacao = a.modo === "simulacao" || !a.publicarDeVerdade;
+  const pendentes = lista.filter((t) => ["aguardando", "bloqueado", "erro"].includes(t.status));
+  const andamento = lista.filter((t) => ["preparando", "aprovado", "publicando"].includes(t.status));
+  const publicados = lista.filter((t) => t.status === "publicado");
+  const historico = lista.filter((t) => ["recusado", "simulado", "voltou"].includes(t.status));
+  const mes = new Date().toISOString().slice(0, 7);
+  const noMes = publicados.filter((t) => (t.publicado_em ?? "").startsWith(mes)).length;
+  const res = resultado28();
+  const gasto = gastoDoMes();
+  const pct = Math.min(100, Math.round((gasto / Math.max(a.tetoMensalUsd, 0.01)) * 100));
+  const faltam = Math.max(0, r.aprovacoesAntesDoAutomatico - aprovacoesSemMudanca());
+
+  // 1. Uma frase: o sistema está publicando ou não, e o que falta.
+  let estado: string;
+  if (simulacao)
+    estado = `<div class="estado amarelo"><div><b>Modo simulação: nada vai para o site.</b><br>O Redator Drop escreve e mostra aqui. Para publicar, peça ao Claude Code para ligar (ou mude <code>MODO</code> e <code>PUBLICAR_DE_VERDADE=true</code> no <code>.env</code> e reinicie).</div></div>`;
   else if (!envio)
-    avisos += `<div class="aviso">O <code>.env</code> permite publicar, mas o <b>envio real está desligado</b> aqui no painel. ${botao("/envio-real/ligar", "Ligar envio real")}</div>`;
-  else avisos += `<div class="aviso ok"><b>Envio real ligado</b> (modo ${escapar(a.modo)}). ${botao("/envio-real/desligar", "Desligar", "sec")}</div>`;
-  if (espera) avisos += `<div class="aviso"><b>${espera} trabalho(s) esperando o seu ok.</b></div>`;
-  const auto = a.modo === "automatico" ? `${Math.min(aprovacoesSemMudanca(), r.aprovacoesAntesDoAutomatico)} de ${r.aprovacoesAntesDoAutomatico} aprovações sem mudança` : a.modo;
-  const linhas = lista
-    .map(
-      (t) =>
-        `<tr><td>${t.id}</td><td>${escapar(t.criado_em.slice(0, 10))}</td><td>${escapar(NOMES[t.tipo] ?? t.tipo)}</td><td><a href="/trabalho/${t.id}">${escapar(t.palavra)}</a>${t.url ? `<br><small><a href="${escapar(t.url)}" target="_blank">${escapar(t.url)}</a></small>` : ""}</td><td>${etiqueta(t.status)}</td></tr>`,
-    )
+    estado = `<div class="estado amarelo"><div><b>Pausado: nada vai para o site.</b><br>Os trabalhos são preparados e ficam esperando.</div>${botao("/envio-real/ligar", "Ligar envio real")}</div>`;
+  else
+    estado = `<div class="estado verde"><div><b>Ligado: publicando no ${escapar(blog().site.url.replace(/^https?:\/\//, ""))}.</b><br>${
+      a.modo === "automatico"
+        ? faltam
+          ? `Artigos novos esperam o seu ok (faltam ${faltam} aprovação(ões) sem mudança para saírem sozinhos).`
+          : "Artigos novos saem sozinhos."
+        : "Todo trabalho espera o seu ok."
+    }${a.modo === "automatico" && r.fusoesAutomaticas ? " Fusões e acréscimos em páginas campeãs saem sozinhos." : ""}</div>${botao("/envio-real/desligar", "Pausar", "sec")}</div>`;
+
+  // 2. O que precisa de você.
+  const cartaoPendente = (t: Trabalho): string => {
+    const problema = t.status !== "aguardando";
+    return `<a class="pend${problema ? " prob" : ""}" href="/trabalho/${t.id}"><div><small>${escapar(NOMES[t.tipo] ?? t.tipo)} · ${data(t.criado_em)}</small><b>${escapar(tituloDe(t))}</b>${problema ? `<span class="erro">${escapar((t.erro ?? "Veja o que aconteceu").slice(0, 160))}</span>` : ""}</div><span class="ir">${problema ? "Ver o problema" : "Ler e aprovar"} →</span></a>`;
+  };
+  const precisa = pendentes.length
+    ? pendentes.map(cartaoPendente).join("")
+    : `<div class="vazio">Nada espera por você. ${andamento.length ? "" : `Próximo artigo: <b>${escapar(proximaRodada())}</b>.`}</div>`;
+
+  const fazendo = andamento.length
+    ? `<h3>Em andamento</h3>${andamento.map((t) => `<a class="pend" href="/trabalho/${t.id}"><div><small>${escapar(NOMES[t.tipo] ?? t.tipo)}</small><b>${escapar(tituloDe(t))}</b></div>${etiqueta(t.status)}</a>`).join("")}`
+    : "";
+
+  // 3. O que já foi para o site e o que rendeu.
+  const cliquesDe = (url: string): number =>
+    res.ate ? (banco().prepare("SELECT COALESCE(SUM(cliques),0) AS c FROM metricas WHERE pagina = ? AND dia > date(?, '-28 days')").get(url, res.ate) as { c: number }).c : 0;
+  const linhasPub = publicados
+    .map((t) => {
+      const agora = t.url ? cliquesDe(t.url) : 0;
+      const antes = t.cliques_antes;
+      return `<tr><td>${data(t.publicado_em)}</td><td><a href="/trabalho/${t.id}">${escapar(tituloDe(t))}</a><br><small>${escapar(NOMES[t.tipo] ?? t.tipo)}${t.url ? ` · <a href="${escapar(t.url)}" target="_blank">abrir no site ↗</a>` : ""}</small></td><td class="num">${antes ?? "–"}</td><td class="num"><b>${agora}</b></td><td>${t.revisado ? "revisado" : t.revisar_em ? `revisão em ${data(t.revisar_em)}` : ""}</td></tr>`;
+    })
     .join("");
+  const tabelaPub = publicados.length
+    ? `<table><tr><th>Data</th><th>Página</th><th class="num">Cliques antes</th><th class="num">Cliques (28 dias)</th><th>Revisão</th></tr>${linhasPub}</table>`
+    : `<div class="vazio">Nada publicado ainda.</div>`;
+
+  const linhasHist = historico
+    .map((t) => `<tr><td>${data(t.criado_em)}</td><td><a href="/trabalho/${t.id}">${escapar(tituloDe(t))}</a><br><small>${escapar(NOMES[t.tipo] ?? t.tipo)}${t.nota ? ` · ${escapar(t.nota.slice(0, 120))}` : ""}</small></td><td>${etiqueta(t.status)}</td></tr>`)
+    .join("");
+
+  const atualizar = estaOcupado() || andamento.length ? `<meta http-equiv="refresh" content="20">` : "";
   return pagina(
     "Painel",
-    `${avisos}<div class="cartoes">
-<div class="c"><small>Modo</small><b>${escapar(auto)}</b></div>
-<div class="c"><small>Artigo da semana</small><b>${dias[r.diaDaSemana]} ${escapar(r.hora)}</b></div>
-<div class="c"><small>Gasto de IA no mês</small><b>US$ ${gastoDoMes().toFixed(2)}</b> <small>teto US$ ${a.tetoMensalUsd}</small></div>
-<div class="c"><small>Agora</small><b>${estaOcupado() ? "Trabalhando…" : "Parado"}</b></div></div>
-<p>${botao("/rodar/semana", "Preparar o artigo da semana agora", "sec")} ${botao("/rodar/noticia", "Procurar notícia agora", "sec")} ${botao("/rodar/passo", "Medir e revisar agora", "sec")}</p>
-<table><tr><th>#</th><th>Data</th><th>Tipo</th><th>Pauta</th><th>Situação</th></tr>${linhas || `<tr><td colspan="5">Nada ainda. O primeiro artigo sai no próximo ${dias[r.diaDaSemana]} às ${escapar(r.hora)}, ou clique em “Preparar o artigo da semana agora”.</td></tr>`}</table>`,
+    `${atualizar}${estado}
+<div class="cartoes">
+<div class="c"><small>Próximo artigo</small><b>${escapar(proximaRodada())}</b><small>${estaOcupado() ? "Trabalhando agora…" : `toda ${DIAS[r.diaDaSemana]}, com o computador ligado`}</small></div>
+<div class="c"><small>Cliques do Google (28 dias)</small><b>${res.cliques}</b> ${variacao(res.cliques, res.cliquesAntes)}<small>${res.ate ? `${res.impressoes.toLocaleString("pt-BR")} impressões · medido até ${data(res.ate)}` : "Search Console ainda não medido"}</small></div>
+<div class="c"><small>Publicados neste mês</small><b>${noMes}</b><small>${publicados.length} no total</small></div>
+<div class="c"><small>Gasto com IA no mês</small><b>US$ ${gasto.toFixed(2)}</b> <small style="display:inline">de ${a.tetoMensalUsd}</small><div class="barra"><i style="width:${pct}%;${pct >= 80 ? "background:#b91c1c" : ""}"></i></div></div>
+</div>
+<h3>Precisa de você${pendentes.length ? ` <span class="conta">${pendentes.length}</span>` : ""}</h3>${precisa}
+${fazendo}
+<h3>No site</h3>${tabelaPub}
+<p class="nota">Os cliques vêm das buscas que o Search Console mostra. Ele esconde as buscas raras, então o total real costuma ser maior.</p>
+${historico.length ? `<details><summary>Descartados e simulações (${historico.length})</summary><table>${linhasHist}</table></details>` : ""}
+<details><summary>Fazer agora, sem esperar o dia marcado</summary><p>${botao("/rodar/semana", "Preparar um artigo", "sec")} ${botao("/rodar/noticia", "Procurar uma notícia", "sec")} ${botao("/rodar/passo", "Medir o Google e revisar", "sec")}</p></details>`,
   );
 }
 
@@ -194,6 +301,7 @@ async function tratar(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (a.modo !== "simulacao" && a.publicarDeVerdade && !a.falso) {
       gravarEstado("envio_real", "1");
       registrar("aviso", "Envio real LIGADO no painel");
+      emSegundoPlano("publicar", publicarAprovados);
     }
     return voltarPara();
   }
