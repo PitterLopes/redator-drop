@@ -108,7 +108,7 @@ async function trocarLinks(antigos: string[], novo: string, id: number): Promise
 }
 
 /** "Leia também" nos posts mais parecidos (nunca nas páginas campeãs). */
-async function ligarRelacionados(url: string, titulo: string, palavra: string, id: number, copia: Record<number, unknown>): Promise<void> {
+async function ligarRelacionados(url: string, titulo: string, palavra: string, id: number, copia: Record<number, unknown>, pular?: number): Promise<void> {
   const campeas = paginasCampeas();
   const posts = await resumoDosPosts();
   const todos = await postsDoBlog();
@@ -116,7 +116,8 @@ async function ligarRelacionados(url: string, titulo: string, palavra: string, i
   for (const r of parecidos(palavra, posts, 6)) {
     if (feitos >= 2 || r.url === normalizarUrl(url) || campeas.has(r.url)) continue;
     const p = todos.find((x) => x.id === r.id);
-    if (!p || feitoComConstrutor(p) || conteudoRaw(p).includes(url)) continue;
+    // O guia que já ganhou o parágrafo "Novidade" fica de fora: a lista em memória não tem esse parágrafo e gravar por cima o apagaria.
+    if (!p || p.id === pular || feitoComConstrutor(p) || conteudoRaw(p).includes(url)) continue;
     copia[p.id] = { titulo: p.title.raw, conteudo: conteudoRaw(p) };
     await wp().atualizarPost(p.id, { content: conteudoRaw(p) + "\n\n" + paragrafo(`<strong>Leia também:</strong> <a href="${escapar(url)}">${escapar(titulo)}</a>`) });
     acao(id, "link_relacionado", { post: p.id, para: url });
@@ -244,7 +245,7 @@ export async function publicar(id: number): Promise<void> {
       await wp().atualizarPost(g.id, { content: inserirAcrescimo(conteudoRaw(g), "inicio", novo) });
       acao(id, "link_relacionado", { post: g.id, para: url, tipo: "novidade" });
     }
-    if (d.tipo === "novo" || d.tipo === "noticia") await ligarRelacionados(url, plano.artigo!.titulo, d.palavra, id, copia);
+    if (d.tipo === "novo" || d.tipo === "noticia") await ligarRelacionados(url, plano.artigo!.titulo, d.palavra, id, copia, d.tipo === "noticia" ? plano.guiaRelacionadoId : undefined);
     writeFileSync(join(pasta, "copia-antes.json"), JSON.stringify(copia, null, 2));
 
     // 6. Conferência como visitante.
