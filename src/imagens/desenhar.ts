@@ -71,7 +71,7 @@ function visualHtml(v: EspecImagem, escala: number): string {
     itens
       .map(
         (i) =>
-          `<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:${23 * escala}px;font-weight:600;padding:${11 * escala}px 0;border-top:1px solid #E6EEE9"><div>${escapar(i.titulo)}</div>${i.valor ? `<span style="font-size:${19 * escala}px;color:${m.corPrincipal};font-weight:700;white-space:nowrap">${escapar(i.valor)}</span>` : ""}</div>`,
+          `<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:${23 * escala}px;font-weight:600;color:${m.corMaisEscura};padding:${11 * escala}px 0;border-top:1px solid #E6EEE9"><div>${escapar(i.titulo)}</div>${i.valor ? `<span style="font-size:${19 * escala}px;color:${m.corPrincipal};font-weight:700;white-space:nowrap">${escapar(i.valor)}</span>` : ""}</div>`,
       )
       .join("") +
     `</div>`

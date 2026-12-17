@@ -42,6 +42,7 @@ export type Bloco =
   | { tipo: "chamada" };
 
 export interface Artigo {
+  semChamada?: boolean; // artigo só informativo: sai sem o botão da empresa no final
   titulo: string;
   slug: string;
   tituloSeo: string;
@@ -192,7 +193,7 @@ export function blocosParaHtml(blocos: Bloco[], slug: string, imagens: Record<st
 }
 
 export function artigoParaHtml(a: Artigo, imagens: Record<string, ImagemEnviada>): string {
-  const blocos = a.blocos.some((b) => b.tipo === "chamada") ? a.blocos : [...a.blocos, { tipo: "chamada" } as Bloco];
+  const blocos = a.semChamada || a.blocos.some((b) => b.tipo === "chamada") ? a.blocos : [...a.blocos, { tipo: "chamada" } as Bloco];
   return blocosParaHtml(blocos, a.slug, imagens);
 }
 
